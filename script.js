@@ -7,13 +7,14 @@ const uploadArea = document.getElementById("uploadArea");
 const zipFileInput = document.getElementById("zipFileInput");
 const uploadText = document.getElementById("uploadText");
 const uploadStatus = document.getElementById("uploadStatus");
+const yearSelect = document.getElementById("yearSelect");
 
 const downloadSlidesButton = document.getElementById("downloadSlidesButton");
 
 const mainContent = document.getElementById("mainContent");
 const fullscreenSlideshow = document.getElementById("fullscreenSlideshow");
 const fsSlidesContainer = fullscreenSlideshow?.querySelector(
-  ".fs-slides-container"
+  ".fs-slides-container",
 );
 const fsSlideshowArea = document.getElementById("fsSlideshowArea");
 const closeSlideshowButton = document.getElementById("closeSlideshowButton");
@@ -79,6 +80,22 @@ function resetToInitialState() {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
+function populateYearSelect() {
+  if (!yearSelect) return;
+  const currentYear = new Date().getFullYear();
+  yearSelect.innerHTML = "";
+
+  // Добавляем текущий год и пару предыдущих
+  for (let year = currentYear; year >= 2022; year--) {
+    const option = document.createElement("option");
+    option.value = year;
+    // Можно выделить текущий год словом (например, "2026 (Текущий)")
+    option.textContent =
+      year === currentYear ? `${year} (Текущий)` : `${year} год`;
+    yearSelect.appendChild(option);
+  }
+}
+
 // --- Обработка файлов ---
 function handleFile(file) {
   if (!file) return;
@@ -113,7 +130,7 @@ function processZipContent(file) {
     .then((zip) => {
       // Ищем файл, похожий на user_data.json
       const jsonFileKey = Object.keys(zip.files).find((n) =>
-        n.match(/user[_ ]?data.*\.json$/i)
+        n.match(/user[_ ]?data.*\.json$/i),
       );
       if (!jsonFileKey) throw new Error("JSON не найден в архиве");
       return zip.file(jsonFileKey).async("text");
@@ -131,7 +148,8 @@ function processJsonText(jsonText) {
   try {
     updateStatus("Анализ данных...", "loading");
     const rawData = JSON.parse(jsonText);
-    const selectedYear = 2025;
+    const selectedYear =
+      parseInt(yearSelect.value, 10) || new Date().getFullYear();
 
     // ВЫЗОВ ANALYZER.JS
     if (typeof TikTokAnalyzer === "undefined")
@@ -140,7 +158,7 @@ function processJsonText(jsonText) {
     currentAnalysisResult = TikTokAnalyzer.runAnalysis(
       rawData,
       selectedYear,
-      userTimezone
+      userTimezone,
     );
 
     // Успех
@@ -228,7 +246,7 @@ function prepareSlidesAndTable(stats, year) {
   if (stats.watchHistory) {
     addHeader("📺 Просмотры");
     Object.entries(stats.watchHistory.tableData).forEach(([k, v]) =>
-      addRow(k, v)
+      addRow(k, v),
     );
   }
   if (stats.likes) {
@@ -377,16 +395,16 @@ function prepareSlidesAndTable(stats, year) {
 
   // 4. GENERAL STATS (Сводка - 4 цифры)
   document.getElementById("valVideos").textContent = nFmt(
-    stats.watchHistory?.slideInfo?.videoCount
+    stats.watchHistory?.slideInfo?.videoCount,
   );
   document.getElementById("valLikes").textContent = nFmt(
-    stats.likes?.slideInfo?.likeCount
+    stats.likes?.slideInfo?.likeCount,
   );
   document.getElementById("valComments").textContent = nFmt(
-    stats.comments?.slideInfo?.commentCount
+    stats.comments?.slideInfo?.commentCount,
   );
   document.getElementById("valShares").textContent = nFmt(
-    stats.shares?.slideInfo?.shareCount
+    stats.shares?.slideInfo?.shareCount,
   );
 
   // 5. SOCIAL STYLE (Общение - Объединенная)
@@ -424,9 +442,8 @@ function prepareSlidesAndTable(stats, year) {
   // 8. CHART
   renderHourlyChart(stats.watchHistory?.slideInfo?.hourlyActivity);
   const weekendRatio = stats.watchHistory?.slideInfo?.weekendRatio || 0;
-  document.getElementById(
-    "weekendBadge"
-  ).textContent = `${weekendRatio}% в выходные`;
+  document.getElementById("weekendBadge").textContent =
+    `${weekendRatio}% в выходные`;
 
   // 9. СЛАЙДЫ (СТОРИС)
   fsSlidesData = [
@@ -691,9 +708,7 @@ function endFullscreenSlideshow() {
 // --- Шаринг картинки ---
 async function generateAndShareImage() {
   if (!shareCard || typeof html2canvas === "undefined") {
-    await import(
-      "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"
-    );
+    await import("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
   }
   reachMetrikaGoal("share_results");
   updateStatus("Рисуем карточку...", "loading");
@@ -737,13 +752,13 @@ async function generateAndShareImage() {
     // Статистика
     fill(
       ".share-time",
-      (stats.watchHistory?.slideInfo?.totalWatchTimeHours || 0) + " ч"
+      (stats.watchHistory?.slideInfo?.totalWatchTimeHours || 0) + " ч",
     );
     fill(".share-likes", nFmt(stats.likes?.slideInfo?.likeCount));
     fill(".share-sessions", nFmt(stats.watchHistory?.slideInfo?.watchSessions));
     fill(
       ".share-videos-watched",
-      nFmt(stats.watchHistory?.slideInfo?.videoCount)
+      nFmt(stats.watchHistory?.slideInfo?.videoCount),
     );
   }
 
@@ -794,13 +809,9 @@ async function generateCarousel() {
 
   // Подгрузка библиотек
   if (typeof html2canvas === "undefined")
-    await import(
-      "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"
-    );
+    await import("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
   if (typeof JSZip === "undefined")
-    await import(
-      "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"
-    );
+    await import("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js");
 
   // 2. ПОКАЗЫВАЕМ ОВЕРЛЕЙ ЗАГРУЗКИ
   const btn = document.getElementById("downloadSlidesButton");
@@ -1004,6 +1015,7 @@ function reachMetrikaGoal(goal) {
 
 // --- Инициализация ---
 document.addEventListener("DOMContentLoaded", () => {
+  populateYearSelect();
   // Event Listeners
   startButton?.addEventListener("click", () => {
     showModal(uploadModal);

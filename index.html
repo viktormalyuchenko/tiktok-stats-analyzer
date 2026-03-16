@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
   <head>
     <meta charset="UTF-8" />
@@ -113,17 +113,17 @@
             return;
           }
         }
-        (k = e.createElement(t)),
+        ((k = e.createElement(t)),
           (a = e.getElementsByTagName(t)[0]),
           (k.async = 1),
           (k.src = r),
-          a.parentNode.insertBefore(k, a);
+          a.parentNode.insertBefore(k, a));
       })(
         window,
         document,
         "script",
         "https://mc.yandex.ru/metrika/tag.js",
-        "ym"
+        "ym",
       );
 
       ym(99841001, "init", {
@@ -447,7 +447,11 @@
               <li>
                 <a
                   href="#"
-                  onclick="document.getElementById('uploadModal').style.display='flex'; return false;"
+                  onclick="
+                    document.getElementById('uploadModal').style.display =
+                      'flex';
+                    return false;
+                  "
                   >Загрузить файл</a
                 >
               </li>
@@ -772,7 +776,7 @@
           width: 1080px;
           height: 1920px;
           background: #050505;
-          font-family: 'Inter', sans-serif;
+          font-family: &quot;Inter&quot;, sans-serif;
           position: relative;
           overflow: hidden;
           color: white;
@@ -1164,6 +1168,41 @@
       <div class="modal-content">
         <h2>Загрузка данных</h2>
 
+        <!-- Блок выбора года -->
+        <div
+          class="year-select-container"
+          style="
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+          "
+        >
+          <label
+            for="yearSelect"
+            style="
+              color: var(--text-secondary);
+              font-weight: 600;
+              font-size: 1.1rem;
+            "
+            >Анализ за:</label
+          >
+          <select
+            id="yearSelect"
+            style="
+              padding: 10px 15px;
+              font-size: 1.1rem;
+              border-radius: 12px;
+              background-color: var(--bg-element);
+              color: white;
+              border: 1px solid var(--border-color);
+              cursor: pointer;
+              outline: none;
+            "
+          ></select>
+        </div>
+
         <!-- Сразу зона загрузки (на самом верху!) -->
         <label for="zipFileInput" class="upload-area" id="uploadArea">
           <div class="upload-icon"><i class="fas fa-cloud-upload-alt"></i></div>
@@ -1226,7 +1265,9 @@
 
         <button
           class="modal-button"
-          onclick="document.getElementById('slidesModal').style.display='none'"
+          onclick="
+            document.getElementById('slidesModal').style.display = 'none'
+          "
         >
           Закрыть
         </button>
