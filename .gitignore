@@ -1,0 +1,3 @@
+# Private TikTok exports must never be deployed with the static site.
+user_data*.json
+TikTok_Data_*.zip

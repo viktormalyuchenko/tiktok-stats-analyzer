@@ -4,6 +4,43 @@
  */
 
 const TikTokAnalyzer = {
+  calendarDate(date, timezone = "UTC") {
+    this.calendarFormatters ||= new Map();
+    if (!this.calendarFormatters.has(timezone)) this.calendarFormatters.set(timezone, new Intl.DateTimeFormat("en-CA", {
+      timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
+    }));
+    const parts = this.calendarFormatters.get(timezone).formatToParts(date);
+    const part = (name) => Number(parts.find((p) => p.type === name).value);
+    return new Date(Date.UTC(part("year"), part("month") - 1, part("day")));
+  },
+
+  // Preserve recorded views; estimate only missing calendar days. Four weeks
+  // are required so a tiny archive cannot produce an enormous annual result.
+  estimateViews(videos, year, timezone) {
+    if (!videos.length) return { count: 0, multiplier: 1, days: 0, method: "none" };
+    const dayMs = 86400000;
+    const first = this.calendarDate(videos[0].date, timezone);
+    const last = this.calendarDate(videos.at(-1).date, timezone);
+    const days = Math.round((last - first) / dayMs) + 1;
+    const observedDays = Array(7).fill(0);
+    const counts = Array(7).fill(0);
+    for (let d = +first; d <= +last; d += dayMs) observedDays[new Date(d).getUTCDay()]++;
+    for (const v of videos) counts[this.calendarDate(v.date, timezone).getUTCDay()]++;
+    const currentYear = this.calendarDate(new Date(), timezone).getUTCFullYear();
+    const end = year < currentYear ? new Date(Date.UTC(year, 11, 31)) : last;
+    let count = videos.length;
+    if (days >= 28 && videos.length >= 100) {
+      for (let d = Date.UTC(year, 0, 1); d <= +end; d += dayMs) {
+        if (d >= +first && d <= +last) continue;
+        const weekday = new Date(d).getUTCDay();
+        count += counts[weekday] / observedDays[weekday];
+      }
+    }
+    count = Math.round(count);
+    return { count, multiplier: count / videos.length, days,
+      targetDays: Math.round((end - Date.UTC(year, 0, 1)) / dayMs) + 1,
+      method: count > videos.length ? "weekday" : "observed" };
+  },
   // --- Вспомогательные функции ---
 
   parseDateString(dateString) {
@@ -18,7 +55,8 @@ const TikTokAnalyzer = {
     const utcDate = new Date(
       Date.UTC(year, month - 1, day, hours, minutes, seconds)
     );
-    return isNaN(utcDate.getTime()) ? null : utcDate;
+    return isNaN(utcDate.getTime()) || utcDate.getUTCMonth() !== month - 1 ||
+      utcDate.getUTCDate() !== day || hours > 23 || minutes > 59 || seconds > 59 ? null : utcDate;
   },
 
   formatDate(dateInput, timezone, options = {}) {
@@ -76,11 +114,11 @@ const TikTokAnalyzer = {
 
     for (const v of videoList) {
       const date = this.parseDateString(v.Date);
-      if (date && date.getUTCFullYear() === year) {
+      if (date && this.calendarDate(date, timezone).getUTCFullYear() === year) {
         yearVideos.push({ date, obj: v });
 
         // Статистика по часам и месяцам
-        monthlyActivity[date.getMonth()]++;
+        monthlyActivity[this.calendarDate(date, timezone).getUTCMonth()]++;
         try {
           const hourStr = date.toLocaleString("en-US", {
             hour: "numeric",
@@ -90,7 +128,7 @@ const TikTokAnalyzer = {
           const hour = parseInt(hourStr, 10) % 24;
           hourlyActivity[hour]++;
           if (hour >= 0 && hour < 5) nightVideos++;
-          const day = date.getDay();
+          const day = this.calendarDate(date, timezone).getUTCDay();
           if (day === 0 || day === 6) weekendVideos++;
         } catch (e) {
           hourlyActivity[date.getUTCHours()]++;
@@ -112,8 +150,8 @@ const TikTokAnalyzer = {
       startDate = yearVideos[0].date;
       endDate = yearVideos[count - 1].date;
 
-      const diffTime = Math.abs(endDate - startDate);
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+      const diffTime = this.calendarDate(endDate, timezone) - this.calendarDate(startDate, timezone);
+      const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24)) + 1;
       daysSpan = diffDays > 0 ? diffDays : 1;
 
       if (daysSpan < 300) {
@@ -131,7 +169,7 @@ const TikTokAnalyzer = {
     const avgWatchTimeSec = 15;
     const totalMinutes = Math.round((count * avgWatchTimeSec) / 60);
     const totalHours = Math.round(totalMinutes / 60);
-    const dailyAvg = (totalHours / daysSpan).toFixed(1);
+    const dailyAvg = (count * avgWatchTimeSec / 3600 / daysSpan).toFixed(1);
 
     // --- Сессии (ФАКТ) ---
     let realSessions = 0;
@@ -166,12 +204,10 @@ const TikTokAnalyzer = {
     let finalVideos = count;
     let finalSessions = realSessions;
 
-    if (isPartial && daysSpan > 0) {
-      const multiplier = 365 / daysSpan;
-      finalHours = Math.round(totalHours * multiplier);
-      finalVideos = Math.round(count * multiplier);
-      finalSessions = Math.round(realSessions * multiplier);
-    }
+    const estimate = this.estimateViews(yearVideos, year, timezone);
+    finalVideos = estimate.count;
+    finalHours = Math.round(finalVideos * avgWatchTimeSec / 3600);
+    finalSessions = Math.round(realSessions * estimate.multiplier);
     // -------------------------------------
 
     const days = [
@@ -184,14 +220,14 @@ const TikTokAnalyzer = {
       "Суббота",
     ];
     const dayCounts = new Array(7).fill(0);
-    yearVideos.forEach((v) => dayCounts[v.date.getUTCDay()]++);
+    yearVideos.forEach((v) => dayCounts[this.calendarDate(v.date, timezone).getUTCDay()]++);
     const favDay =
       count > 0 ? days[dayCounts.indexOf(Math.max(...dayCounts))] : "-";
 
     return {
       tableData: {
-        "Видео просмотрено (Факт)": count.toLocaleString(),
-        "Общее время (Факт)": `${totalHours} часов (${totalMinutes.toLocaleString()} мин)`,
+        "Видео в истории": count.toLocaleString(),
+        "Время за период истории": `${totalHours} часов (${totalMinutes.toLocaleString()} мин)`,
         "Период данных": isPartial ? `⚠️ ${dateRangeString}` : dateRangeString,
         "Среднее время в день": `${dailyAvg} часа`,
         "Количество сессий": realSessions.toLocaleString(),
@@ -204,9 +240,7 @@ const TikTokAnalyzer = {
           count > 0 ? Math.round((weekendVideos / count) * 100) : 0
         }%`,
         // Добавляем строку прогноза в таблицу для ясности
-        "Прогноз на 365 дней": isPartial
-          ? `≈ ${finalHours} часов / ${finalVideos.toLocaleString()} видео`
-          : "Данные полные",
+        "Итоги года": `${finalHours} часов / ${finalVideos.toLocaleString()} видео`,
       },
       slideInfo: {
         // ОТДАЕМ УЖЕ ПРОГНОЗНЫЕ ДАННЫЕ В СЛАЙДЫ
@@ -216,6 +250,8 @@ const TikTokAnalyzer = {
 
         // Оригинальные данные (если понадобятся)
         realHours: totalHours,
+        realVideoCount: count,
+        estimation: estimate,
 
         averageSessionLength:
           realSessions > 0 ? Math.round(totalMinutes / realSessions) : 0,
@@ -234,7 +270,7 @@ const TikTokAnalyzer = {
     };
   },
 
-  processLikes(likeSection, year, dateLimit) {
+  processLikes(likeSection, year, dateLimit, timezone = "UTC") {
     const list = likeSection?.ItemFavoriteList || [];
     let totalCount = 0;
     let matchedCount = 0;
@@ -248,7 +284,7 @@ const TikTokAnalyzer = {
       const d = this.parseDateString(item.date);
 
       // Если дата валидна и год совпадает
-      if (d && d.getUTCFullYear() === year) {
+      if (d && this.calendarDate(d, timezone).getUTCFullYear() === year) {
         totalCount++;
 
         // Ищем первый и последний лайк
@@ -272,8 +308,8 @@ const TikTokAnalyzer = {
         "Лайков в период просмотра": dateLimit.start
           ? `${matchedCount.toLocaleString()} (для %)`
           : "-",
-        "Первый лайк": firstLike ? this.formatDate(firstLike, "UTC") : "-",
-        "Последний лайк": lastLike ? this.formatDate(lastLike, "UTC") : "-",
+        "Первый лайк": firstLike ? this.formatDate(firstLike, timezone) : "-",
+        "Последний лайк": lastLike ? this.formatDate(lastLike, timezone) : "-",
       },
       slideInfo: {
         likeCount: totalCount,
@@ -282,7 +318,7 @@ const TikTokAnalyzer = {
     };
   },
 
-  processComments(commentSection, year) {
+  processComments(commentSection, year, timezone = "UTC") {
     const list = commentSection?.Comments?.CommentsList || [];
     let count = 0;
     let totalChars = 0;
@@ -290,7 +326,7 @@ const TikTokAnalyzer = {
 
     list.forEach((c) => {
       const d = this.parseDateString(c.date);
-      if (d && d.getUTCFullYear() === year) {
+      if (d && this.calendarDate(d, timezone).getUTCFullYear() === year) {
         count++;
         const txt = c.comment || "";
 
@@ -327,12 +363,12 @@ const TikTokAnalyzer = {
     };
   },
 
-  processShares(shareSection, year) {
+  processShares(shareSection, year, timezone = "UTC") {
     const list = shareSection?.ShareHistoryList || [];
     let count = 0;
     list.forEach((item) => {
       const d = this.parseDateString(item.Date);
-      if (d && d.getUTCFullYear() === year) count++;
+      if (d && this.calendarDate(d, timezone).getUTCFullYear() === year) count++;
     });
     return {
       tableData: { "Репостов за год": count.toLocaleString() },
@@ -340,12 +376,12 @@ const TikTokAnalyzer = {
     };
   },
 
-  processLive(liveSection, year) {
+  processLive(liveSection, year, timezone = "UTC") {
     const map = liveSection?.["Watch Live History"]?.WatchLiveMap || {};
     let count = 0;
     Object.values(map).forEach((item) => {
       const d = this.parseDateString(item.WatchTime);
-      if (d && d.getUTCFullYear() === year) count++;
+      if (d && this.calendarDate(d, timezone).getUTCFullYear() === year) count++;
     });
     return {
       tableData: { "Live трансляций": count.toLocaleString() },
@@ -365,11 +401,12 @@ const TikTokAnalyzer = {
     const validation = this.validateData(data);
     if (!validation.valid) throw new Error(validation.error);
 
-    const results = {};
+    const results = { year };
+    const activity = data["Your Activity"] || data.Activity || {};
 
     // 1. Сначала считаем Просмотры, чтобы получить Диапазон Дат
     results.watchHistory = this.processWatchHistory(
-      data["Your Activity"]?.["Watch History"],
+      activity["Watch History"],
       year,
       timezone
     );
@@ -381,18 +418,22 @@ const TikTokAnalyzer = {
     };
 
     // 2. Считаем остальное, передавая лимит
-    results.profile = this.processProfile(data.Profile);
+    results.profile = this.processProfile(data.Profile || data["Profile And Settings"]);
     results.likes = this.processLikes(
-      data["Your Activity"]?.["Like List"],
+      data["Likes and Favorites"]?.["Like List"] || activity["Like List"],
       year,
-      dateLimit
+      dateLimit, timezone
     );
-    results.comments = this.processComments(data.Comment, year);
+    results.comments = this.processComments(data.Comment, year, timezone);
     results.shares = this.processShares(
-      data["Your Activity"]?.["Share History"],
-      year
+      activity["Share History"],
+      year, timezone
     );
-    results.live = this.processLive(data["Tiktok Live"], year);
+    results.live = this.processLive(data["TikTok Live"] || data["Tiktok Live"], year, timezone);
+    if (!results.watchHistory.slideInfo.realVideoCount && !results.likes.slideInfo.likeCount &&
+        !results.comments.slideInfo.commentCount && !results.shares.slideInfo.shareCount && !results.live.slideInfo.liveCount) {
+      throw new Error(`В архиве нет активности за ${year} год. Выберите другой год или проверьте выбранные разделы выгрузки.`);
+    }
 
     return results;
   },

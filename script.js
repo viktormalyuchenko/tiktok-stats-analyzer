@@ -130,7 +130,7 @@ function processZipContent(file) {
     .then((zip) => {
       // Ищем файл, похожий на user_data.json
       const jsonFileKey = Object.keys(zip.files).find((n) =>
-        n.match(/user[_ ]?data.*\.json$/i),
+        !zip.files[n].dir && /(?:^|\/)user[_ ]?data.*\.json$/i.test(n),
       );
       if (!jsonFileKey) throw new Error("JSON не найден в архиве");
       return zip.file(jsonFileKey).async("text");
@@ -325,10 +325,7 @@ function prepareSlidesAndTable(stats, year) {
 
   // 2. HERO (Время + Сессии)
   const hours = stats.watchHistory?.slideInfo?.totalWatchTimeHours || 0;
-  let timeLabelDetails = "Много это или мало — решать тебе.";
-  if (isPartial) {
-    timeLabelDetails = `(Учтены только данные за ${dateRange})`;
-  }
+  const timeLabelDetails = "Много это или мало — решать тебе.";
   const days = (hours / 24).toFixed(1);
   const dailyAvg = stats.watchHistory?.slideInfo?.dailyAverage || 0;
   const sessions = stats.watchHistory?.slideInfo?.watchSessions || 0;
@@ -357,7 +354,7 @@ function prepareSlidesAndTable(stats, year) {
     "Декабрь",
   ];
   let maxMonthIdx = 0;
-  if (monthlyData.length > 0) {
+  if (monthlyData.some((value) => value > 0)) {
     maxMonthIdx = monthlyData.indexOf(Math.max(...monthlyData));
     document.getElementById("valPeakMonth").textContent =
       monthsNames[maxMonthIdx];
@@ -379,7 +376,7 @@ function prepareSlidesAndTable(stats, year) {
 
   // 4. GENEROSITY (Лайк Рейт) - НОВОЕ
   const likes = stats.likes?.slideInfo?.matchedLikeCount || 0;
-  const views = stats.watchHistory?.slideInfo?.videoCount || 0;
+  const views = stats.watchHistory?.slideInfo?.realVideoCount || 0;
   const likeRatio =
     views > 0 ? Math.min(100, Math.round((likes / views) * 100)) : 0;
   document.getElementById("valLikeRatio").textContent = likeRatio;
@@ -457,7 +454,7 @@ function prepareSlidesAndTable(stats, year) {
     { title: "Вайб года", value: persona, label: "Твой архетип" },
     {
       title: "Пик активности",
-      value: monthsNames[maxMonthIdx],
+      value: monthlyData.some((value) => value > 0) ? monthsNames[maxMonthIdx] : "Нет данных",
       label: "самый активный месяц",
     },
     {
@@ -481,7 +478,9 @@ function getPersonaDetails(stats) {
   const hours = stats.watchHistory?.slideInfo?.totalWatchTimeHours || 0;
 
   // Метрики
-  const likeRatio = views > 0 ? (likes / views) * 100 : 0; // % лайков
+  const recordedViews = stats.watchHistory?.slideInfo?.realVideoCount || 0;
+  const matchedLikes = stats.likes?.slideInfo?.matchedLikeCount || 0;
+  const likeRatio = recordedViews > 0 ? Math.min(100, matchedLikes / recordedViews * 100) : 0;
 
   // 1. ДИСТРИБЬЮТОР МЕМОВ (Много репостов)
   // Если репостит чаще, чем обычный человек (например > 50 раз за год)
@@ -718,10 +717,10 @@ async function generateAndShareImage() {
     const stats = currentAnalysisResult;
     const fill = (sel, txt) => {
       const el = shareCard.querySelector(sel);
-      if (el) el.innerHTML = txt;
+      if (el) el.textContent = txt ?? "";
     };
 
-    fill(".share-year", "2025");
+    fill(".share-year", stats.year);
     fill(".share-username", stats.profile?.slideInfo?.userName);
 
     // --- ПЕРСОНА И АДАПТИВНЫЙ ШРИФТ ---
@@ -837,6 +836,7 @@ async function generateCarousel() {
     .querySelectorAll(".slide-header")
     .forEach((el) => (el.textContent = userName));
   document.querySelector(".s-user-badge").textContent = userName;
+  document.querySelector(".s-year-huge").textContent = stats.year;
 
   // Получаем смешные фразы
   const phrases = TikTokAnalyzer.getFunPhrases(stats);
