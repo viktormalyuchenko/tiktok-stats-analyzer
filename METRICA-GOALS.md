@@ -57,3 +57,7 @@ recap_final фиксирует достижение финала, включая
 
 show_button означает показ официальной кнопки ЮMoney, не клик внутри iframe.
 open_provider означает переход на сайт провайдера. Ни одно событие не подтверждает донат.
+
+## Переход в Instagram
+
+`open_instagram` — клик по заметному блоку итогов Instagram. Параметр source: home или report. Ссылки содержат utm_source=tiktok, utm_medium=cross_promo, utm_campaign=wrapped_2026. Личные данные не передаются.
