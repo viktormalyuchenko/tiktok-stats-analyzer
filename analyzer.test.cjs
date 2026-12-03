@@ -2,7 +2,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const { execFileSync } = require('node:child_process');
-const analyzer = vm.runInNewContext(fs.readFileSync('analyzer.js', 'utf8') + '\nTikTokAnalyzer;', { Intl, Date, Map });
+const runtime = vm.runInNewContext(['analyzer.js', 'providers.js', 'report.js'].map((file) => fs.readFileSync(file, 'utf8')).join('\n') + '\n({analyzer: TikTokAnalyzer, providers: DataProviders, view: ReportView});', { Intl, Date, Map, Set });
+const { analyzer, providers, view } = runtime;
 const dataFor = (videos, likes = []) => ({
   'Your Activity': { 'Watch History': { VideoList: videos } },
   'Likes and Favorites': { 'Like List': { ItemFavoriteList: likes } },
@@ -24,7 +25,26 @@ const local = analyzer.runAnalysis(dataFor([{ Date: '2025-12-31 23:30:00' }], [{
 assert.equal(local.watchHistory.slideInfo.realVideoCount, 1);
 assert.equal(local.likes.slideInfo.matchedLikeCount, 1);
 assert.equal(analyzer.parseDateString('2025-02-30 12:00:00'), null);
+assert.equal(analyzer.parseDateString('2026-09-18 12:00:07 UTC').getUTCFullYear(), 2026);
 assert.throws(() => analyzer.runAnalysis(dataFor([]), 2024, 'UTC'), /нет активности/);
+// Missing intervals between multiple archives remain missing coverage, rather
+// than being interpreted as a month with no activity.
+const archiveA = dataFor(videosFor('2024-01-01T12:00:00Z', 28, 10));
+const archiveB = dataFor(videosFor('2024-06-01T12:00:00Z', 28, 10));
+const mergedGap = providers.merge([archiveA, archiveB, archiveA]);
+const gapReport = mergedGap.provider.analyze(mergedGap.data, 2024, 'UTC');
+assert.equal(gapReport.stats.watchHistory.slideInfo.realVideoCount, 560);
+assert.equal(gapReport.stats.watchHistory.slideInfo.videoCount, 3660);
+assert.equal(gapReport.details.longestStreak, 28);
+const otherAccount = (name) => ({ ...archiveA, Profile: { 'Profile Info': { ProfileMap: { userName: name } } } });
+assert.throws(() => providers.merge([otherAccount('one'), otherAccount('two')]), /разные аккаунты/);
+assert.throws(() => providers.merge([{}]), /Формат не распознан/);
+assert.ok(!view.card({ id: 'test', theme: 'lime', name: '<script>', value: '<img src=x onerror=1>', year: 2026 }).includes('<img'));
+assert.ok(!view.build(gapReport).some((slide) => slide.id === 'comments' || slide.id === 'search' || slide.id === 'likes'));
+const searchOnly = providers.merge([{ 'Your Activity': { Searches: { SearchList: [{ Date: '2024-01-01 12:00:00 UTC', SearchTerm: 'котики' }] } } }]);
+assert.equal(searchOnly.provider.analyze(searchOnly.data, 2024, 'UTC').details.searchCount, 1);
+const crossFormat = providers.merge([dataFor([{ Date: '2024-01-01 12:00:00', Link: 'same' }]), dataFor([{ Date: '2024-01-01 12:00:00 UTC', Link: 'same' }])]);
+assert.equal(crossFormat.data['Your Activity']['Watch History'].VideoList.length, 1);
 
 // Optional local archives are never copied into the repository or printed.
 for (const file of ['user_data_tiktok.json', 'TikTok_Data_1796065205.zip']) {
@@ -42,6 +62,23 @@ for (const file of ['user_data_tiktok.json', 'TikTok_Data_1796065205.zip']) {
   assert.ok(watch.videoCount >= watch.realVideoCount);
   assert.equal(watch.hourlyActivity.reduce((a, b) => a + b, 0), watch.realVideoCount);
   assert.equal(watch.monthlyActivity.reduce((a, b) => a + b, 0), watch.realVideoCount);
+  const merged = providers.merge([data, data]);
+  const report = merged.provider.analyze(merged.data, selectedYear, 'Asia/Qyzylorda');
+  assert.equal(report.stats.watchHistory.slideInfo.realVideoCount, watch.realVideoCount);
+  assert.equal(report.stats.likes.slideInfo.likeCount, result.likes.slideInfo.likeCount);
+  assert.ok(report.details.longestSession.minutes > 0);
+  const slides = view.build(report, { hideName: true, hiddenSearches: new Set(report.details.searches.map((item) => item.text)) });
+  assert.ok(slides.every((slide) => slide.name === ''));
+  assert.ok(!slides.some((slide) => slide.id === 'search'));
+  if (report.details.bestie) {
+    assert.ok(!view.card(slides.find((slide) => slide.id === 'bestie')).includes(report.details.bestie.name));
+  }
+  if (file.endsWith('.zip')) {
+    assert.equal(report.stats.comments.slideInfo.commentCount, 19);
+    assert.equal(report.details.searchCount, 72);
+    assert.equal(report.details.longestStreak, 18);
+    assert.equal(report.details.longestSession.minutes, 98);
+  }
   console.log(file, JSON.stringify({ recorded: watch.realVideoCount, total: watch.videoCount, hours: watch.totalWatchTimeHours, likes: result.likes.slideInfo.likeCount, matchedLikes: result.likes.slideInfo.matchedLikeCount, days: watch.estimation.days }));
 }
 console.log('Analyzer regression checks passed');

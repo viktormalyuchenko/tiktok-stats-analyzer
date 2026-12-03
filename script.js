@@ -1,1152 +1,481 @@
-// --- Глобальные переменные ---
-const startButton = document.getElementById("startButton");
-const demoButton = document.getElementById("demoButton");
-const haveFileButton = document.getElementById("haveFileButton");
-const uploadModal = document.getElementById("uploadModal");
-const uploadArea = document.getElementById("uploadArea");
-const zipFileInput = document.getElementById("zipFileInput");
-const uploadText = document.getElementById("uploadText");
-const uploadStatus = document.getElementById("uploadStatus");
-const yearSelect = document.getElementById("yearSelect");
-
-const downloadSlidesButton = document.getElementById("downloadSlidesButton");
-
-const mainContent = document.getElementById("mainContent");
-const fullscreenSlideshow = document.getElementById("fullscreenSlideshow");
-const fsSlidesContainer = fullscreenSlideshow?.querySelector(
-  ".fs-slides-container",
-);
-const fsSlideshowArea = document.getElementById("fsSlideshowArea");
-const closeSlideshowButton = document.getElementById("closeSlideshowButton");
-const fsProgressBar = fullscreenSlideshow?.querySelector(".fs-progress-bar");
-
-const mainResults = document.getElementById("mainResults");
-const statsTableBody = document
-  .getElementById("statsTable")
-  ?.getElementsByTagName("tbody")[0];
-const tableYearSpan = document.getElementById("tableYear");
-const resetButton = document.getElementById("resetButton");
-const shareImageButton = document.getElementById("shareImageButton");
-const shareCard = document.getElementById("shareCard");
-
-const storyTrigger = document.getElementById("storyTrigger");
-
-// Переменные состояния
-let currentAnalysisResult = null;
-let userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-let fsSlidesData = [];
-let currentFsSlideIndex = 0;
-let slideshowTimeoutId = null;
-
-// --- Утилиты UI ---
-function updateStatus(message, type = "loading") {
-  if (uploadStatus) {
-    uploadStatus.textContent = message;
-    uploadStatus.className = ""; // сброс классов
-    uploadStatus.classList.add(`status-${type}`);
-    uploadStatus.style.display = message ? "block" : "none";
-  }
+/* UI orchestration: files -> provider -> report -> shared story / export views. */
+const $ = (id) => document.getElementById(id);
+const state = { report: null, demo: false, slides: [], index: 0, timer: null, paused: false,
+  hideName: false, hiddenSearches: new Set(), selected: new Set(), busy: false, exportBusy: false, focusBeforeStory: null };
+const escapeHTML = ReportView.escape;
+const libs = new Map();
+let overlayScroll = 0, overlaysOpen = false, sharedBlob = null, sharedUrl = null, sharedName = '', shareRequest = 0;
+function syncOverlays() {
+  const open = !!document.querySelector('dialog[open]');
+  if (open && !overlaysOpen) overlayScroll = window.scrollY;
+  document.documentElement.classList.toggle('overlay-open', open);
+  document.body.classList.toggle('overlay-open', open);
+  if (open && !overlaysOpen) window.scrollTo(0, 0);
+  if (!open && overlaysOpen) window.scrollTo(0, overlayScroll);
+  overlaysOpen = open;
 }
-
-function showModal(el) {
-  if (el) el.style.display = "block";
+function goal(name, params = {}) { if (typeof ym === 'function') ym(99841001, 'reachGoal', name, { ui_version: '2026-v3', ...params }); }
+function reportGoal(name, params = {}) { goal(state.demo ? `demo_${name}` : name, params); }
+function savedImageGoal() { reportGoal('save_image'); goal(state.demo ? 'demo_save' : 'share_results'); }
+function startOwnReport(source) { if ($('storyDialog').open) closeStory(); showUpload(source); }
+function loadLibrary(name, url) {
+  if (window[name]) return Promise.resolve();
+  if (!libs.has(name)) libs.set(name, new Promise((resolve, reject) => {
+    const script = document.createElement('script'); script.src = url;
+    script.onload = () => window[name] ? resolve() : reject(new Error('Не удалось загрузить библиотеку.'));
+    script.onerror = () => { libs.delete(name); reject(new Error('Нет связи с библиотекой. Проверь интернет и попробуй ещё раз.')); };
+    document.head.appendChild(script);
+  }));
+  return libs.get(name);
 }
-function hideModal(el) {
-  if (el) el.style.display = "none";
+function setUploadStatus(text, error = false) { $('uploadStatus').textContent = text; $('uploadStatus').classList.toggle('error', error); }
+function showUpload(source = 'report') { if (state.busy || state.exportBusy || $('uploadModal').open) return; goal('open_upload', { source, from_demo: state.demo }); if (state.demo) goal('demo_to_upload', { source }); setUploadStatus(''); $('uploadModal').showModal(); }
+function showGuide() { goal('view_guide'); $('uploadModal').close(); $('mainResults').hidden = true; $('mainContent').hidden = false; $('guide').scrollIntoView({ behavior: 'smooth' }); }
+function refreshSlides() { state.slides = ReportView.build(state.report, { hideName: state.hideName, hiddenSearches: state.hiddenSearches }); }
+async function readExport(file) {
+  if (file.size > 250 * 1024 * 1024) throw new Error('Архив больше 250 МБ. Выбери JSON с данными без медиафайлов.');
+  if (/\.json$/i.test(file.name)) return JSON.parse(await file.text());
+  if (!/\.zip$/i.test(file.name)) throw new Error('Выбери файл ZIP или JSON из TikTok.');
+  await loadLibrary('JSZip', 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+  const zip = await JSZip.loadAsync(file);
+  const entry = Object.values(zip.files).find((item) => !item.dir && /(?:^|\/)user[_ ]?data.*\.json$/i.test(item.name));
+  if (!entry) throw new Error('В ZIP не найден JSON TikTok. При запросе данных выбери формат JSON, а не TXT.');
+  return JSON.parse(await entry.async('string'));
 }
-
-function resetToInitialState() {
-  fullscreenAdShown = false;
-  currentAnalysisResult = null;
-  generatedBlobs = [];
-  cachedSlidesBlobs = null;
-  fsSlidesData = [];
-  if (fullscreenSlideshow) {
-    fullscreenSlideshow.classList.remove("visible");
-    fullscreenSlideshow.style.display = "none";
-  }
-  if (mainResults) {
-    mainResults.classList.remove("visible");
-    mainResults.style.display = "none";
-  }
-  if (mainContent) mainContent.style.display = "block";
-
-  if (zipFileInput) zipFileInput.value = "";
-  if (uploadText)
-    uploadText.innerHTML =
-      "Нажмите или перетащите сюда файл<br>(.zip или .json)";
-  if (statsTableBody) statsTableBody.innerHTML = "";
-  updateStatus("");
-  window.scrollTo({ top: 0, behavior: "smooth" });
-}
-
-function populateYearSelect() {
-  if (!yearSelect) return;
-  const currentYear = new Date().getFullYear();
-  yearSelect.innerHTML = "";
-
-  // Добавляем текущий год и пару предыдущих
-  for (let year = currentYear; year >= 2022; year--) {
-    const option = document.createElement("option");
-    option.value = year;
-    // Можно выделить текущий год словом (например, "2026 (Текущий)")
-    option.textContent =
-      year === currentYear ? `${year} (Текущий)` : `${year} год`;
-    yearSelect.appendChild(option);
-  }
-}
-
-// --- Обработка файлов ---
-function handleFile(file) {
-  if (!file) return;
-  const ext = file.name.split(".").pop().toLowerCase();
-
-  if (uploadText) uploadText.textContent = `Выбран файл: ${file.name}`;
-  updateStatus("Обработка файла...", "loading");
-
-  if (ext === "zip") handleZipFile(file);
-  else if (ext === "json") {
-    const reader = new FileReader();
-    reader.onload = (e) => processJsonText(e.target.result);
-    reader.onerror = () => updateStatus("Ошибка чтения файла", "error");
-    reader.readAsText(file);
-  } else {
-    updateStatus("Нужен файл .zip или .json", "error");
-  }
-}
-
-function handleZipFile(file) {
-  if (typeof JSZip === "undefined") {
-    import("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js")
-      .then(() => processZipContent(file))
-      .catch(() => updateStatus("Ошибка загрузки распаковщика", "error"));
-  } else {
-    processZipContent(file);
-  }
-}
-
-function processZipContent(file) {
-  JSZip.loadAsync(file)
-    .then((zip) => {
-      // Ищем файл, похожий на user_data.json
-      const jsonFileKey = Object.keys(zip.files).find((n) =>
-        !zip.files[n].dir && /(?:^|\/)user[_ ]?data.*\.json$/i.test(n),
-      );
-      if (!jsonFileKey) throw new Error("JSON не найден в архиве");
-      return zip.file(jsonFileKey).async("text");
-    })
-    .then(processJsonText)
-    .catch((e) => {
-      console.error(e);
-      updateStatus("Ошибка ZIP: " + e.message, "error");
-    });
-}
-
-// --- Обработка JSON и Анализ (СВЯЗЬ С ANALYZER.JS) ---
-function processJsonText(jsonText) {
-  cachedSlidesBlobs = null;
+async function handleFiles(files) {
+  if (state.busy || !files?.length) return;
+  state.busy = true; $('zipFileInput').disabled = true; goal('start_analysis');
   try {
-    updateStatus("Анализ данных...", "loading");
-    const rawData = JSON.parse(jsonText);
-    const selectedYear =
-      parseInt(yearSelect.value, 10) || new Date().getFullYear();
-
-    // ВЫЗОВ ANALYZER.JS
-    if (typeof TikTokAnalyzer === "undefined")
-      throw new Error("Analyzer script not loaded");
-
-    currentAnalysisResult = TikTokAnalyzer.runAnalysis(
-      rawData,
-      selectedYear,
-      userTimezone,
-    );
-
-    // Успех
-    reachMetrikaGoal("analysis_success");
-    hideModal(uploadModal);
-    mainContent.style.display = "none";
-
-    // Подготовка слайдов (тоже можно вынести, но пока оставим тут для генерации HTML)
-    prepareSlidesAndTable(currentAnalysisResult, selectedYear);
-
-    mainResults.style.display = "block"; // Показываем сразу #mainResults
-    // Небольшая задержка для плавности (чтобы браузер успел отрисовать DOM)
-    requestAnimationFrame(() => {
-      mainResults.classList.add("visible");
-      mainResults.style.opacity = 1;
-      mainResults.style.transform = "translateY(0)";
-    });
-
-    showResultAds();
-
-    // 4. Скроллим наверх
-    window.scrollTo({ top: 0, behavior: "smooth" });
-
-    updateStatus("");
-  } catch (e) {
-    console.error(e);
-    updateStatus("Ошибка анализа: " + e.message, "error");
-    mainContent.style.display = "block";
-  }
+    const exports = [];
+    for (const [index, file] of Array.from(files).entries()) {
+      setUploadStatus(`Читаем файл ${index + 1} из ${files.length}…`); exports.push(await readExport(file));
+    }
+    setUploadStatus('Собираем твою историю…'); await new Promise((resolve) => requestAnimationFrame(resolve));
+    const merged = DataProviders.merge(exports);
+    const report = merged.provider.analyze(merged.data, Number($('yearSelect').value), Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+    report.fileCount = exports.length; showReport(report, false); goal('analysis_success');
+    if (exports.length > 1) goal('merge_archives'); $('uploadModal').close();
+  } catch (error) {
+    setUploadStatus(error instanceof SyntaxError ? 'Не получилось прочитать JSON. Выбери исходный файл из выгрузки TikTok.' : error.message, true); goal('analysis_error');
+  } finally { state.busy = false; $('zipFileInput').disabled = false; $('zipFileInput').value = ''; }
 }
-
-let fullscreenAdShown = false;
-
-function showResultAds() {
-  if (!window.yaContextCb) return;
-
-  // 1. Баннер в ленте (Под шапкой или в сетке)
-  // Проверяем, пустой ли блок, чтобы не дублировать
-  const inlineBlock = document.getElementById("yandex_rtb_R-A-18304330-2");
-  if (inlineBlock && !inlineBlock.innerHTML) {
-    window.yaContextCb.push(() => {
-      Ya.Context.AdvManager.render({
-        blockId: "R-A-18304330-2",
-        renderTo: "yandex_rtb_R-A-18304330-2",
-      });
-    });
-  }
-
-  // 2. Полноэкранный баннер (Самый дорогой)
-  // Показываем, если еще не показывали в этой сессии
-  if (!fullscreenAdShown) {
-    window.yaContextCb.push(() => {
-      Ya.Context.AdvManager.render({
-        blockId: "R-A-18304330-4",
-        type: "fullscreen",
-        platform: "touch", // Важно для мобилок
-      });
-    });
-    fullscreenAdShown = true;
-  }
+function chartPercent(value, total) {
+  const percent = total ? value / total * 100 : 0;
+  return percent > 0 && percent < 0.1 ? '<0,1%' : `${percent.toLocaleString('ru-RU', { maximumFractionDigits: 1 })}%`;
 }
-
-// --- Генерация UI результатов ---
-function prepareSlidesAndTable(stats, year) {
-  // 0. Таблица (как было)
-  statsTableBody.innerHTML = "";
-  const addRow = (key, val) => {
-    const row = statsTableBody.insertRow();
-    const th = document.createElement("th");
-    th.textContent = key;
-    row.appendChild(th);
-    row.insertCell(1).textContent = val;
-  };
-  const addHeader = (text) => {
-    const row = statsTableBody.insertRow();
-    row.className = "group-header";
-    const cell = row.insertCell(0);
-    cell.colSpan = 2;
-    cell.textContent = text;
-  };
-  if (stats.profile) {
-    addHeader("👤 Профиль");
-    Object.entries(stats.profile.tableData).forEach(([k, v]) => addRow(k, v));
-  }
-  if (stats.watchHistory) {
-    addHeader("📺 Просмотры");
-    Object.entries(stats.watchHistory.tableData).forEach(([k, v]) =>
-      addRow(k, v),
-    );
-  }
-  if (stats.likes) {
-    addHeader("❤️ Лайки");
-    Object.entries(stats.likes.tableData).forEach(([k, v]) => addRow(k, v));
-  }
-  if (stats.comments) {
-    addHeader("💬 Комментарии");
-    Object.entries(stats.comments.tableData).forEach(([k, v]) => addRow(k, v));
-  }
-  if (stats.shares) {
-    addHeader("🔗 Репосты");
-    Object.entries(stats.shares.tableData).forEach(([k, v]) => addRow(k, v));
-  }
-  if (stats.live) {
-    addHeader("🔴 Live");
-    Object.entries(stats.live.tableData).forEach(([k, v]) => addRow(k, v));
-  }
-
-  // --- BENTO GRID V2 ---
-
-  // Header & Avatar (как было)
-  const userName = stats.profile?.slideInfo?.userName || "User";
-  document.getElementById("resUsername").textContent = userName.startsWith("@")
-    ? userName
-    : "@" + userName;
-  document.getElementById("resYear").textContent = year;
-
-  // --- НОВАЯ ЛОГИКА ДАТ ---
-  const rangeBadge = document.getElementById("resDateRange");
-  const dateRange = stats.watchHistory?.slideInfo?.dateRange;
-  const isPartial = stats.watchHistory?.slideInfo?.isPartialData;
-
-  if (isPartial && dateRange) {
-    rangeBadge.style.display = "inline-block";
-    rangeBadge.textContent = `⚠️ Данные: ${dateRange}`;
-    rangeBadge.title =
-      "TikTok отдает историю просмотров только за последние 180 дней";
-  } else {
-    rangeBadge.style.display = "none";
-  }
-
-  // Avatar Logic (как было)
-  const imgEl = document.getElementById("resAvatarImg");
-  const initEl = document.getElementById("resAvatarInitials");
-  const avatarUrl = stats.profile?.slideInfo?.avatarUrl;
-  initEl.textContent = userName.replace("@", "").charAt(0) || "U";
-  if (avatarUrl) {
-    imgEl.referrerPolicy = "no-referrer";
-
-    imgEl.src = avatarUrl;
-    imgEl.style.display = "block";
-    initEl.style.display = "none";
-    imgEl.onerror = () => {
-      imgEl.style.display = "none";
-      initEl.style.display = "flex";
+function activityChart(title, labels, values, tone) {
+  const max = Math.max(...values, 0), total = values.reduce((sum, value) => sum + value, 0);
+  if (!max) return '';
+  const peak = values.indexOf(max), step = 600 / values.length;
+  const bars = values.map((value, i) => {
+    const height = value / max * 130, readout = `${labels[i]} — ${chartPercent(value, total)} просмотров`;
+    return `<g class="chart-bar${i === peak ? ' is-selected' : ''}" role="button" tabindex="${i === peak ? '0' : '-1'}" aria-pressed="${i === peak}" aria-label="${escapeHTML(readout)}" data-readout="${escapeHTML(readout)}"><title>${escapeHTML(readout)}</title><rect class="chart-hit" x="${i * step}" y="0" width="${step}" height="185" fill="transparent"/><rect class="chart-column" x="${i * step + 3}" y="${150 - height}" width="${Math.max(3, step - 6)}" height="${height}" rx="3" fill="${tone}"/>${labels.length <= 12 || i % 3 === 0 ? `<text x="${i * step + step / 2}" y="174" text-anchor="middle">${escapeHTML(labels[i])}</text>` : ''}</g>`;
+  }).join('');
+  return `<article class="activity-chart"><div class="chart-heading"><h3>${escapeHTML(title)}</h3><p class="chart-readout" role="status" aria-live="polite">${escapeHTML(labels[peak])} — ${escapeHTML(chartPercent(max, total))} просмотров</p></div><svg viewBox="0 0 600 185" role="group" aria-label="${escapeHTML(title)}: доля просмотров. Стрелки влево и вправо выбирают столбец."><line x1="0" y1="151" x2="600" y2="151" stroke="#19191b20"/>${bars}</svg><p class="chart-touch-hint">Коснись столбца или проведи по графику</p></article>`;
+}
+function initReportCharts() {
+  document.querySelectorAll('.activity-chart').forEach((chart) => {
+    const svg = chart.querySelector('svg'), bars = [...chart.querySelectorAll('.chart-bar')];
+    const peak = bars.findIndex((bar) => bar.classList.contains('is-selected'));
+    let selected = peak;
+    const select = (index, focus = false) => {
+      if (index === selected && !focus) return;
+      selected = index;
+      bars.forEach((bar, i) => { bar.classList.toggle('is-selected', i === index); bar.setAttribute('aria-pressed', String(i === index)); bar.setAttribute('tabindex', i === index ? '0' : '-1'); });
+      chart.querySelector('.chart-readout').textContent = bars[index].dataset.readout;
+      if (focus) bars[index].focus();
     };
-  } else {
-    imgEl.style.display = "none";
-    initEl.style.display = "flex";
-  }
-
-  // 1. PERSONA
-  const personaData = getPersonaDetails(stats);
-  const persona = personaData.title; // Для слайдов
-
-  document.getElementById("valPersona").textContent = personaData.title;
-  document.getElementById("valPersonaDesc").textContent = personaData.desc;
-  document.getElementById("personaIcon").textContent = personaData.icon;
-
-  // Новые поля
-  document.getElementById("personaStatLabel").textContent =
-    personaData.statLabel;
-  document.getElementById("personaStatValue").textContent =
-    personaData.statValue;
-
-  // 2. HERO (Время + Сессии)
-  const hours = stats.watchHistory?.slideInfo?.totalWatchTimeHours || 0;
-  const timeLabelDetails = "Много это или мало — решать тебе.";
-  const days = (hours / 24).toFixed(1);
-  const dailyAvg = stats.watchHistory?.slideInfo?.dailyAverage || 0;
-  const sessions = stats.watchHistory?.slideInfo?.watchSessions || 0;
-
-  // Основная цифра
-  document.getElementById("valTotalHours").textContent = hours.toLocaleString();
-
-  // Футер
-  document.getElementById("valSessions").textContent = nFmt(sessions);
-  document.getElementById("valDailyAvg").textContent = dailyAvg;
-
-  // 3. PEAK MONTH (Пиковый месяц) - НОВОЕ
-  const monthlyData = stats.watchHistory?.slideInfo?.monthlyActivity || [];
-  const monthsNames = [
-    "Январь",
-    "Февраль",
-    "Март",
-    "Апрель",
-    "Май",
-    "Июнь",
-    "Июль",
-    "Август",
-    "Сентябрь",
-    "Октябрь",
-    "Ноябрь",
-    "Декабрь",
+    const selectAtPointer = (event) => {
+      const bounds = svg.getBoundingClientRect();
+      select(Math.max(0, Math.min(bars.length - 1, Math.floor((event.clientX - bounds.left) / bounds.width * bars.length))));
+    };
+    svg.addEventListener('pointerdown', (event) => { if (event.isPrimary && event.button === 0) selectAtPointer(event); });
+    svg.addEventListener('pointermove', (event) => { if (event.pointerType === 'mouse' || event.buttons === 1) selectAtPointer(event); });
+    chart.addEventListener('chart-reset', () => select(peak));
+    svg.addEventListener('pointerleave', (event) => { if (event.pointerType === 'mouse') select(peak); });
+    svg.addEventListener('pointercancel', () => select(peak));
+    svg.addEventListener('focusout', (event) => { if (!svg.contains(event.relatedTarget)) select(peak); });
+    bars.forEach((bar, index) => {
+      bar.addEventListener('click', () => select(index));
+      bar.addEventListener('focus', () => select(index));
+      bar.addEventListener('keydown', (event) => {
+        let next = index;
+        if (event.key === 'ArrowRight') next = (index + 1) % bars.length;
+        else if (event.key === 'ArrowLeft') next = (index + bars.length - 1) % bars.length;
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = bars.length - 1;
+        else if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault(); select(next, true);
+      });
+    });
+  });
+}
+function reportCharts(report) {
+  const w = report.stats.watchHistory.slideInfo, d = report.details;
+  if (!w.realVideoCount) return '';
+  return `<section class="report-charts"><div class="section-topline"><h2>Твой ритм в TikTok</h2></div><div class="activity-chart-grid">${activityChart('По часам', Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}:00`), w.hourlyActivity, 'var(--peach)')}${activityChart('По дням недели', ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'], [1, 2, 3, 4, 5, 6, 0].map((i) => d.weekdayCounts[i]), 'var(--lime)')}</div></section>`;
+}
+function showReport(report, demo) {
+  state.report = report; state.demo = demo; state.storyFinalReached = false; state.hideName = false; state.hiddenSearches = new Set();
+  refreshSlides(); state.selected = new Set(state.slides.map((slide) => slide.id));
+  $('mainContent').hidden = true; $('mainResults').hidden = false;
+  const { stats, details, year } = report;
+  const name = stats.profile.slideInfo.userName || 'Твой год';
+  const w = stats.watchHistory.slideInfo;
+  const tableGroups = [
+    { title: '▶ Просмотры', rows: [ ['Просмотров за год', ReportView.number(w.videoCount)], ['Время в ленте за год', `${w.totalWatchTimeHours} ч`], ...Object.entries(stats.watchHistory.tableData).filter(([key]) => key !== 'Итоги года')] },
+    { title: '♥ Лайки', rows: Object.entries(stats.likes.tableData) },
+    { title: '✦ Ритм и рекорды', rows: [['Дней подряд с TikTok', details.longestStreak], ['Ночей в ленте', details.nightDays], ['Рекордный заход', details.longestSession ? ReportView.minutes(details.longestSession.minutes) : 'Нет данных'], ['Видео в рекордном заходе', details.longestSession?.count || 0], ['Лайков внутри захода', details.longestSession?.likes || 0]] },
+    { title: '↗ Общение и интересы', rows: [...Object.entries(stats.comments.tableData), ...Object.entries(stats.shares.tableData), ...Object.entries(stats.live.tableData), ['Поисковых запросов', details.searchCount], ['Разных запросов', details.searches.length], ['Сохранено за год', details.favorites], ...(details.bestie ? [['Самый активный собеседник', `@${details.bestie.name}`], ['Сообщений в этом диалоге', details.bestie.count]] : [])] },
   ];
-  let maxMonthIdx = 0;
-  if (monthlyData.some((value) => value > 0)) {
-    maxMonthIdx = monthlyData.indexOf(Math.max(...monthlyData));
-    document.getElementById("valPeakMonth").textContent =
-      monthsNames[maxMonthIdx];
-
-    // Рисуем мини-график
-    const monthContainer = document.getElementById("monthsChart");
-    monthContainer.innerHTML = "";
-    const maxVal = Math.max(...monthlyData) || 1;
-    monthlyData.forEach((val, idx) => {
-      const bar = document.createElement("div");
-      bar.className = "month-bar" + (idx === maxMonthIdx ? " active" : "");
-      bar.style.height = Math.max(10, (val / maxVal) * 100) + "%";
-      bar.title = `${monthsNames[idx]}: ${val}`;
-      monthContainer.appendChild(bar);
-    });
-  } else {
-    document.getElementById("valPeakMonth").textContent = "Нет данных";
-  }
-
-  // 4. GENEROSITY (Лайк Рейт) - НОВОЕ
-  const likes = stats.likes?.slideInfo?.matchedLikeCount || 0;
-  const views = stats.watchHistory?.slideInfo?.realVideoCount || 0;
-  const likeRatio =
-    views > 0 ? Math.min(100, Math.round((likes / views) * 100)) : 0;
-  document.getElementById("valLikeRatio").textContent = likeRatio;
-  // Анимация круга SVG
-  setTimeout(() => {
-    const circle = document.getElementById("ratioCirclePath");
-    if (circle) circle.setAttribute("stroke-dasharray", `${likeRatio}, 100`);
-  }, 100);
-
-  // 5. NIGHT OWL (Ночь) - НОВОЕ
-  const nightPct = stats.watchHistory?.slideInfo?.nightPercentage || 0;
-  document.getElementById("valNightPercent").textContent = nightPct;
-
-  // 4. GENERAL STATS (Сводка - 4 цифры)
-  document.getElementById("valVideos").textContent = nFmt(
-    stats.watchHistory?.slideInfo?.videoCount,
-  );
-  document.getElementById("valLikes").textContent = nFmt(
-    stats.likes?.slideInfo?.likeCount,
-  );
-  document.getElementById("valComments").textContent = nFmt(
-    stats.comments?.slideInfo?.commentCount,
-  );
-  document.getElementById("valShares").textContent = nFmt(
-    stats.shares?.slideInfo?.shareCount,
-  );
-
-  // 5. SOCIAL STYLE (Общение - Объединенная)
-  // Эмодзи
-  const topEmoji = stats.comments?.slideInfo?.mostUsedEmoji;
-  document.getElementById("valMainEmoji").textContent = topEmoji || "😶";
-
-  // Длина коммента
-  const avgLen = stats.comments?.slideInfo?.avgCommentLen || 0;
-  document.getElementById("valAvgCommentLen").textContent = avgLen;
-
-  // 6. COMMENTS (Болтливость) - НОВОЕ
-  //   const avgLen = stats.comments?.slideInfo?.avgCommentLen || 0;
-  //   document.getElementById("valAvgCommentLen").textContent = avgLen + " симв.";
-
-  // 7. TOP EMOJIS
-  //   const emojiContainer = document.getElementById("emojiList");
-  //   emojiContainer.innerHTML = "";
-  //   const topEmojis = stats.comments?.slideInfo?.topEmojis || [];
-  //   if (topEmojis.length > 0) {
-  //     topEmojis.forEach((item, index) => {
-  //       const div = document.createElement("div");
-  //       div.className = "emoji-item";
-  //       const medals = ["🥇", "🥈", "🥉"];
-  //       div.innerHTML = `<span>${medals[index] || ""} ${
-  //         item.char
-  //       }</span> <span class="emoji-count">x${item.count}</span>`;
-  //       emojiContainer.appendChild(div);
-  //     });
-  //   } else {
-  //     emojiContainer.innerHTML =
-  //       '<div class="card-subtext" style="text-align:center">Нет эмодзи</div>';
-  //   }
-
-  // 8. CHART
-  renderHourlyChart(stats.watchHistory?.slideInfo?.hourlyActivity);
-  const weekendRatio = stats.watchHistory?.slideInfo?.weekendRatio || 0;
-  document.getElementById("weekendBadge").textContent =
-    `${weekendRatio}% в выходные`;
-
-  // 9. СЛАЙДЫ (СТОРИС)
-  fsSlidesData = [
-    { title: `Итоги ${year}`, value: userName, label: "Твой год в цифрах" },
-    {
-      title: "Потрачено времени",
-      value: hours + " ч",
-      label: `~${days} дней`,
-      details: timeLabelDetails,
-    },
-    { title: "Вайб года", value: persona, label: "Твой архетип" },
-    {
-      title: "Пик активности",
-      value: monthlyData.some((value) => value > 0) ? monthsNames[maxMonthIdx] : "Нет данных",
-      label: "самый активный месяц",
-    },
-    {
-      title: "Режим совы",
-      value: nightPct + "%",
-      label: "видео просмотрено ночью",
-    },
-    {
-      title: "Щедрость",
-      value: likeRatio + "%",
-      label: "видео получают твой лайк",
-    },
-  ];
-}
-
-function getPersonaDetails(stats) {
-  const views = stats.watchHistory?.slideInfo?.videoCount || 0;
-  const likes = stats.likes?.slideInfo?.likeCount || 0;
-  const comments = stats.comments?.slideInfo?.commentCount || 0;
-  const shares = stats.shares?.slideInfo?.shareCount || 0;
-  const hours = stats.watchHistory?.slideInfo?.totalWatchTimeHours || 0;
-
-  // Метрики
-  const recordedViews = stats.watchHistory?.slideInfo?.realVideoCount || 0;
-  const matchedLikes = stats.likes?.slideInfo?.matchedLikeCount || 0;
-  const likeRatio = recordedViews > 0 ? Math.min(100, matchedLikes / recordedViews * 100) : 0;
-
-  // 1. ДИСТРИБЬЮТОР МЕМОВ (Много репостов)
-  // Если репостит чаще, чем обычный человек (например > 50 раз за год)
-  if (shares > 100) {
-    return {
-      title: "Дистрибьютор мемов",
-      icon: "📨",
-      desc: "Ты — главный поставщик контента в чаты друзей. Без тебя их лента была бы скучной.",
-      statLabel: "Отправлено друзьям",
-      statValue: `${shares} видео`,
-    };
-  }
-
-  // 2. ДУШНИЛА / КРИТИК (Много комментов)
-  if (comments > 300) {
-    return {
-      title: "Эксперт в комментах",
-      icon: "🤓",
-      desc: "Ты не просто смотришь, ты участвуешь. Твое мнение под видео важнее самого видео.",
-      statLabel: "Написано мнений",
-      statValue: `${comments} шт.`,
-    };
-  }
-
-  // 3. САППОРТ (Много лайков, высокий Like Ratio > 25%)
-  if (likeRatio > 25) {
-    return {
-      title: "Саппорт",
-      icon: "💖",
-      desc: "У тебя самое доброе сердце. Ты поддерживаешь авторов лайком, не жалея пальца.",
-      statLabel: "Щедрость",
-      statValue: `${likeRatio.toFixed(0)}% лайков`,
-    };
-  }
-
-  // 4. ПОВЕЛИТЕЛЬ ЛЕНТЫ (Очень много просмотров > 20к или > 500 часов)
-  if (views > 20000 || hours > 400) {
-    return {
-      title: "Повелитель ленты",
-      icon: "👑",
-      desc: "Ты прошел TikTok до конца. Алгоритмы больше не знают, что тебе предложить.",
-      statLabel: "Потрачено жизни",
-      statValue: `${hours} часов`,
-    };
-  }
-
-  // 5. ПРИЗРАК (Мало лайков, мало комментов, но смотрит)
-  // Если лайков меньше 1% от просмотров
-  if (views > 1000 && likeRatio < 1) {
-    return {
-      title: "Призрак",
-      icon: "👻",
-      desc: "Ты смотришь, смеешься, но не оставляешь следов. Алгоритм в замешательстве.",
-      statLabel: "Скрытность",
-      statValue: "100%",
-    };
-  }
-
-  // 6. На расслабоне (Стандартный юзер)
-  return {
-    title: "На расслабоне",
-    icon: "🍹", // Или 🧘‍♂️ или 🕶️
-    desc: "ТикТок не управляет тобой, это ты управляешь им. Зашел, посмеялся, вышел. Идеальный баланс.",
-    statLabel: "Всего просмотрено",
-    statValue: `${nFmt(views)} видео`,
+  const rowCount = tableGroups.reduce((sum, group) => sum + group.rows.length, 0);
+  let visibleRow = 0;
+  const table = tableGroups.map((group, index) => `<tbody class="table-group" ${index ? 'data-extra hidden' : ''}><tr class="table-group-heading"><th colspan="2">${group.title}</th></tr>${group.rows.map(([key, value]) => { const hidden = ++visibleRow > 8; return `<tr ${hidden ? 'data-extra hidden' : ''}><th scope="row">${escapeHTML(key)}</th><td>${escapeHTML(value)}</td></tr>`; }).join('')}</tbody>`).join('');
+  $('mainResults').innerHTML = `${demo ? '<section class="demo-convert"><div><p class="eyebrow">СЕЙЧАС ТЫ СМОТРИШЬ ПРИМЕР</p><h2>А что было в твоей ленте?</h2><p>Загрузи свой архив TikTok и получи личные итоги.</p></div><div class="demo-convert-actions"><button class="button primary" id="demoOwnReport">Создать мои итоги</button><button class="text-button" id="demoFileGuide">У меня пока нет файла</button></div></section>' : ''}<header class="results-header dashboard-header">${demo ? '<span class="result-demo">ДЕМО · ВЫМЫШЛЕННАЯ ИСТОРИЯ</span>' : ''}<p class="eyebrow">${year} · ${escapeHTML(report.platformName)}</p><h1>${escapeHTML(name)}, твои <em>итоги года.</em></h1><p>${w.realVideoCount ? `${escapeHTML(w.dateRange)} · история просмотров` : 'Итоги по доступным разделам файла'}${report.fileCount > 1 ? ` · объединено файлов: ${report.fileCount}` : ''}</p></header>
+  <div class="dashboard-layout"><div class="dashboard-primary"><section class="story-launch"><div><span class="eyebrow">ТВОЙ ГОД ЗАСЛУЖИВАЕТ ИСТОРИИ</span><h2>Все твои «ещё одно».<br>В ${state.slides.length} слайдах.</h2><p>Рекорды, привычки и немного дружеского подкола. Включай — это про тебя.</p></div><button class="button primary" id="playReport"><span class="play-disc">▶</span><span>${demo ? 'Посмотреть сторис-пример' : 'Смотреть мои итоги'}<small>${state.slides.length} слайдов · около двух минут</small></span><b>↗</b></button><p class="launch-hint">Тап — следующий слайд · удержание или пробел — пауза</p></section>
+  ${reportCharts(report)}
+  <section class="numbers-panel"><div class="section-topline"><h2>Вся твоя статистика</h2><span>${rowCount} показателей</span></div><table class="result-table" id="reportNumbers">${table}</table><button class="numbers-expand" id="toggleNumbers" aria-expanded="false">Показать все показатели (${rowCount}) ↓</button></section>
+  </div>
+  <aside class="dashboard-summary"><p class="eyebrow">ТВОЙ ГОД НА ОДНОЙ КАРТОЧКЕ</p><div class="summary-preview">${ReportView.card(state.slides.at(-1))}</div><button class="button dark summary-share" id="shareSummary">↗ Поделиться моими итогами</button><div class="summary-tools"><button class="button light" id="saveSummary">↓ Сохранить картинку</button><button class="button light" id="summaryCopyLink">Ссылка на сервис</button></div><p id="summaryStatus" role="status"></p><button class="text-button" id="openExport">Выбрать слайды для карусели →</button></aside></div>
+  <details class="method"><summary>Как считаются итоги?</summary><p>TikTok передаёт ограниченную историю просмотров. Пропущенные дни оцениваются по средней активности отдельно для каждого дня недели. Для текущего года — до последней даты истории, без будущих дней. Для оценки нужно не менее четырёх недель и 100 просмотров. При объединении архивов одинаковые события удаляются.</p><p>Время в ленте рассчитывается из среднего просмотра в 15 секунд. Заходы разделяются паузами более 30 минут; рекордный заход — интервал между первым и последним просмотром. Лайки на просмотр и рекорды считаются по доступной истории. Ночью считаем период с 00:00 до 05:00 в твоём часовом поясе.</p><p>Лайки, комментарии, поиски, сохранения, эфиры и сообщения фильтруются по выбранному году. Если в архиве есть переписки, собеседник определяется по числу сообщений — тексты переписок не показываются. Твой стиль — развлекательное описание привычек.</p></details><div class="result-ad" id="resultAd"></div><p class="export-support">Сервис бесплатный. <a href="https://pay.cloudtips.ru/p/fdadfe9d" target="_blank" rel="noopener">Поддержать автора ♡</a></p><div class="return-home"><button class="text-button" id="uploadMore">${demo ? 'Создать мои итоги' : 'Загрузить другие файлы'}</button><button class="text-button" id="backHome">← На главную</button></div>`;
+  initReportCharts();
+  $('toggleNumbers').onclick = () => {
+    const expanded = $('toggleNumbers').getAttribute('aria-expanded') !== 'true';
+    $('reportNumbers').querySelectorAll('[data-extra]').forEach((row) => { row.hidden = !expanded; });
+    $('toggleNumbers').setAttribute('aria-expanded', expanded);
+    $('toggleNumbers').textContent = expanded ? 'Свернуть дополнительные показатели ↑' : `Показать все показатели (${rowCount}) ↓`;
   };
+  $('shareSummary').onclick = () => openShare(state.slides.at(-1));
+  $('summaryCopyLink').onclick = async () => {
+    try { await navigator.clipboard.writeText('https://tiktok.viktoor.ru/'); $('summaryStatus').textContent = 'Ссылка на сервис скопирована. Личные данные не передаются.'; reportGoal('copy_service_link'); }
+    catch { $('summaryStatus').textContent = 'Ссылка: https://tiktok.viktoor.ru/'; }
+  };
+  $('playReport').onclick = startStory; $('openExport').onclick = openExport;
+  $('saveSummary').onclick = async () => {
+    const button = $('saveSummary'); button.disabled = true;
+    try { await saveSingle(state.slides.at(-1)); } catch (error) { button.textContent = error.message; }
+    finally { button.disabled = false; }
+  };
+  if (demo) { $('demoOwnReport').onclick = () => startOwnReport('demo_banner'); $('demoFileGuide').onclick = showGuide; }
+  $('uploadMore').onclick = () => { if (!state.demo) goal('reset_analysis'); showUpload('report_footer'); };
+  $('backHome').onclick = () => { state.demo = false; state.report = null; state.slides = []; $('mainResults').innerHTML = ''; $('mainResults').hidden = true; $('mainContent').hidden = false; window.scrollTo({ top: 0 }); };
+  window.scrollTo({ top: 0 });
+  if (!demo && window.yaContextCb) window.yaContextCb.push(() => {
+    if (state.report !== report || !document.getElementById('resultAd')) return;
+    Ya.Context.AdvManager.render({ blockId: 'R-A-18304330-2', renderTo: 'resultAd' });
+  });
 }
-
-// Форматтер чисел (1.2k)
-function nFmt(num) {
-  if (!num) return "0";
-  if (num > 1000000) return (num / 1000000).toFixed(1) + "M";
-  if (num > 1000) return (num / 1000).toFixed(1) + "K";
-  return num.toLocaleString();
+function clearStoryTimer() { cancelAnimationFrame(state.timer); state.timer = null; }
+function startStory() {
+  refreshSlides(); state.storyFinalReached = false; state.index = 0; state.paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!$('storyDialog').open) { state.focusBeforeStory = document.activeElement; $('storyDialog').showModal(); } renderStory(); goal(state.demo ? 'demo_play' : 'play_recap');
 }
-
-// Рендер CSS Графика
-function renderHourlyChart(hourlyData) {
-  const container = document.getElementById("hourlyChart");
-  container.innerHTML = "";
-
-  if (!hourlyData || hourlyData.length === 0) {
-    container.innerHTML =
-      '<div style="color:grey; width:100%; text-align:center">Нет данных</div>';
+function updatePauseControl() {
+  $('pauseStory').hidden = !state.paused;
+  $('pauseStory').textContent = 'Ⅱ Пауза';
+  $('pauseStory').setAttribute('aria-label', 'Продолжить историю');
+}
+function setStoryPaused(paused) {
+  if (state.paused === paused) return;
+  if (paused && state.tickStart != null) state.elapsed += performance.now() - state.tickStart;
+  state.paused = paused; state.tickStart = null; clearStoryTimer();
+  updatePauseControl();
+  if (!paused) state.tickStart = performance.now();
+  state.timer = requestAnimationFrame(tickStory);
+}
+function paintStory(elapsed, now = performance.now()) {
+  const progress = $('storyProgress').children[state.index]?.firstElementChild;
+  if (progress) progress.style.width = `${Math.min(100, elapsed / state.duration * 100)}%`;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let countersFinished = true;
+  for (const counter of state.counters || []) {
+    const position = reduced ? 1 : Math.max(0, Math.min(1, (now - state.contentStartedAt - counter.delay) / 1100));
+    if (position < 1) countersFinished = false;
+    const value = counter.value * (1 - Math.pow(1 - position, 3));
+    counter.element.textContent = position >= 1 ? counter.final : counter.format(value);
+  }
+  return countersFinished;
+}
+function tickStory(now) {
+  if (!$('storyDialog').open) return;
+  const elapsed = state.paused ? state.elapsed : state.elapsed + now - state.tickStart;
+  const countersFinished = paintStory(elapsed, now);
+  if (state.paused) {
+    if (!countersFinished) state.timer = requestAnimationFrame(tickStory);
     return;
   }
-
-  const maxVal = Math.max(...hourlyData);
-
-  hourlyData.forEach((count, hour) => {
-    const bar = document.createElement("div");
-    bar.className = "chart-bar";
-    // Высота в процентах (минимум 5% чтобы было видно)
-    const heightPct = maxVal > 0 ? (count / maxVal) * 100 : 0;
-
-    // Красим активные часы в градиент
-    if (heightPct > 50) {
-      bar.style.background =
-        "linear-gradient(to top, var(--color-tiktok-pink), var(--color-tiktok-cyan))";
+  if (elapsed >= state.duration) {
+    if (state.index < state.slides.length - 1) moveStory(1);
+    else { state.elapsed = state.duration; state.tickStart = null; state.paused = true; updatePauseControl(); }
+    return;
+  }
+  state.timer = requestAnimationFrame(tickStory);
+}
+function renderStory() {
+  clearStoryTimer(); (state.entryAnimations || []).forEach((animation) => animation.cancel());
+  state.elapsed = 0; state.tickStart = null; state.entryAnimations = []; state.counters = []; state.contentStartedAt = performance.now();
+  const slide = state.slides[state.index]; $('storyStage').innerHTML = ReportView.card(slide);
+  state.duration = slide.list || slide.bars || slide.traits || slide.kind === 'summary' ? 11000 : 8500;
+  $('storyProgress').innerHTML = state.slides.map((item, index) => `<button aria-label="Слайд ${index + 1}: ${escapeHTML(item.title)}" ${index === state.index ? 'aria-current="step"' : ''} class="${index < state.index ? 'done' : ''}" data-index="${index}"><i></i></button>`).join('');
+  $('storyCounter').textContent = `${state.index + 1} / ${state.slides.length}`;
+  updatePauseControl(); $('prevStory').disabled = state.index === 0;
+  $('nextStory').textContent = state.index === state.slides.length - 1 ? '✓' : '→';
+  $('nextStory').setAttribute('aria-label', state.index === state.slides.length - 1 ? 'Вернуться к отчёту' : 'Следующий слайд');
+  $('storyDialog').classList.toggle('story-finale', slide.kind === 'summary');
+  let finale = $('storyFinaleActions');
+  if (!finale) { finale = document.createElement('div'); finale.id = 'storyFinaleActions'; finale.className = 'story-finale-actions'; $('storyDialog').appendChild(finale); }
+  finale.hidden = slide.kind !== 'summary';
+  finale.innerHTML = slide.kind === 'summary' ? `${state.demo ? '<button class="button primary" id="finaleOwnReport">Создать мои итоги</button>' : '<button class="button primary" id="finaleShare">Поделиться моими итогами ↗</button>'}<button class="text-button" id="finaleReplay">↻ Посмотреть ещё раз</button><button class="text-button" id="finaleReport">Вернуться к статистике →</button>` : '';
+  if (slide.kind === 'summary') { if (!state.storyFinalReached) { reportGoal('recap_final'); state.storyFinalReached = true; } if (state.demo) $('finaleOwnReport').onclick = () => startOwnReport('demo_finale'); else $('finaleShare').onclick = () => { setStoryPaused(true); openShare(slide); }; $('finaleReplay').onclick = startStory; $('finaleReport').onclick = closeStory; }
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const card = $('storyStage').firstElementChild;
+  if (!reduced) {
+    const elements = [...card.querySelector('.card-main').children, card.querySelector('.story-joke')];
+    elements.forEach((element, index) => {
+      const animation = element.animate([{ opacity: 0, transform: 'translateY(22px) scale(.97)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }], { duration: 520, delay: index * 110, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'both' });
+      state.entryAnimations.push(animation);
+    });
+    card.querySelectorAll('.story-bars i').forEach((bar, index) => {
+      const animation = bar.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 700, delay: 350 + index * 35, easing: 'ease-out', fill: 'both' });
+      bar.style.transformOrigin = 'left'; state.entryAnimations.push(animation);
+    });
+  }
+  if (slide.counter) {
+    const element = card.querySelector('.story-value');
+    const format = slide.counter.format === 'minutes' ? (value) => ReportView.minutes(Math.round(value)) : (value) => `${ReportView.number(Math.round(value))}${slide.counter.suffix || ''}`;
+    element.setAttribute('aria-label', slide.value);
+    state.counters.push({ element, value: slide.counter.value, final: slide.value, format, delay: 110 });
+  }
+  card.querySelectorAll('.story-tiles strong').forEach((element) => {
+    const final = element.textContent; const clean = final.replace(/[\s\u00a0\u202f]/g, '');
+    if (!/^\d+(?:[.,]\d+)?$/.test(clean)) return;
+    const decimals = clean.includes('.') || clean.includes(',') ? 1 : 0;
+    state.counters.push({ element, value: Number(clean.replace(',', '.')), final, format: (value) => value.toLocaleString('ru-RU', { maximumFractionDigits: decimals, minimumFractionDigits: decimals }), delay: 350 });
+  });
+  paintStory(0);
+  if (!state.paused) state.tickStart = performance.now();
+  state.timer = requestAnimationFrame(tickStory);
+}
+function moveStory(delta) {
+  if (state.exportBusy) return;
+  if (state.index + delta >= state.slides.length) { closeStory(); return; }
+  state.index = Math.max(0, state.index + delta); state.paused = false; renderStory();
+}
+function closeStory() { clearStoryTimer(); $('storyDialog').close(); state.focusBeforeStory?.focus(); }
+function openExport() {
+  refreshSlides(); $('hideName').checked = state.hideName; $('exportStatus').textContent = '';
+  renderExportChoices(); $('exportDialog').showModal(); reportGoal('open_export');
+}
+function renderExportChoices() {
+  refreshSlides(); const formatClass = $('exportFormat').value === 'post' ? ' export-post' : '';
+  $('slideChoices').innerHTML = state.slides.map((slide) => `<label class="slide-choice"><input type="checkbox" value="${slide.id}" aria-label="Выбрать: ${escapeHTML(slide.title)}" ${state.selected.has(slide.id) ? 'checked' : ''}>${ReportView.card(slide).replace('story-card ', `story-card${formatClass} `)}<span>${escapeHTML(slide.title)}</span></label>`).join('');
+  $('searchPrivacy').hidden = !state.report.details.searches.length;
+  $('searchChoices').innerHTML = state.report.details.searches.slice(0, 100).map((item, index) => `<label><input type="checkbox" data-search="${index}" ${state.hiddenSearches.has(item.text) ? '' : 'checked'}>${escapeHTML(item.text.slice(0, 100))}</label>`).join('');
+  updateSelectionLabel();
+}
+function updateSelectionLabel() {
+  const count = state.slides.filter((slide) => state.selected.has(slide.id)).length;
+  $('downloadSelected').textContent = `↓ Скачать выбранные слайды (${count}) · ZIP`; $('downloadSelected').disabled = !count || state.exportBusy;
+  $('toggleAllSlides').textContent = count === state.slides.length ? 'Снять выбор' : 'Выбрать все';
+}
+async function renderPng(slide, format = 'story') {
+  await loadLibrary('html2canvas', 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+  await document.fonts.ready; $('exportStage').innerHTML = ReportView.card(slide);
+  const element = $('exportStage').firstElementChild; if (format === 'post') element.classList.add('export-post');
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  try {
+    const originals = [element, ...element.querySelectorAll('*')];
+    const styles = originals.map((node, index) => { node.dataset.exportIndex = index; const computed = getComputedStyle(node); return Object.fromEntries(Array.from(computed).map((key) => [key, computed.getPropertyValue(key)])); });
+    const canvas = await html2canvas(element, { scale: 1, backgroundColor: null, logging: false, width: 1080, height: format === 'post' ? 1350 : 1920,
+      onclone: (doc) => {
+        const clone = doc.getElementById('exportStage').firstElementChild;
+        [clone, ...clone.querySelectorAll('[data-export-index]')].forEach((node) => {
+          Object.entries(styles[Number(node.dataset.exportIndex)]).forEach(([key, value]) => node.style.setProperty(key, value));
+          node.style.animation = 'none'; node.style.transition = 'none';
+        });
+      },
+    });
+    return await new Promise((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Не удалось создать картинку.')), 'image/png'));
+  } finally { $('exportStage').innerHTML = ''; }
+}
+function downloadBlob(blob, name) {
+  const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = name;
+  document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+async function openShare(slide) {
+  if (state.exportBusy) return;
+  const request = ++shareRequest;
+  sharedBlob = null; sharedName = `${state.report.platform}-${state.report.year}-${slide.id}.png`;
+  if (sharedUrl) { URL.revokeObjectURL(sharedUrl); sharedUrl = null; }
+  $('sharePreview').replaceChildren(); $('shareStatus').textContent = 'Готовим картинку…';
+  $('saveSharedImage').disabled = true; $('nativeShareImage').hidden = true;
+  $('shareDialog').showModal(); reportGoal('open_share', { card: slide.id === 'summary' ? 'summary' : 'slide' });
+  try {
+    state.exportBusy = true;
+    const blob = await renderPng(slide);
+    if (request !== shareRequest || !$('shareDialog').open) return;
+    sharedBlob = blob; sharedUrl = URL.createObjectURL(blob);
+    const image = new Image(); image.src = sharedUrl; image.alt = slide.title;
+    $('sharePreview').replaceChildren(image); $('shareStatus').textContent = '';
+    $('saveSharedImage').disabled = false;
+    const file = new File([blob], sharedName, { type: 'image/png' });
+    $('nativeShareImage').hidden = !(navigator.canShare && navigator.canShare({ files: [file] }));
+  } catch (error) { $('shareStatus').textContent = error.message; }
+  finally { state.exportBusy = false; }
+}
+async function saveSingle(slide) {
+  if (state.exportBusy) return; state.exportBusy = true;
+  try { const blob = await renderPng(slide); downloadBlob(blob, `${state.report.platform}-${state.report.year}-${slide.id}.png`); savedImageGoal(); }
+  finally { state.exportBusy = false; }
+}
+async function downloadSelected() {
+  if (state.exportBusy) return;
+  const slides = state.slides.filter((slide) => state.selected.has(slide.id)); if (!slides.length) return;
+  const report = state.report;
+  state.exportBusy = true; updateSelectionLabel();
+  $('hideName').disabled = true; $('exportFormat').disabled = true; $('toggleAllSlides').disabled = true;
+  $('slideChoices').inert = true; $('searchChoices').inert = true;
+  try {
+    await loadLibrary('JSZip', 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'); const zip = new JSZip();
+    for (const [index, slide] of slides.entries()) {
+      if (!$('exportDialog').open) throw new Error('Сохранение отменено');
+      $('exportStatus').textContent = `Создаём слайд ${index + 1} из ${slides.length}…`;
+      zip.file(`${String(index + 1).padStart(2, '0')}-${slide.id}.png`, await renderPng(slide, $('exportFormat').value));
     }
-
-    bar.style.height = `${Math.max(5, heightPct)}%`;
-    bar.setAttribute("data-hour", `${hour}:00`); // Тултип
-    bar.title = `${hour}:00 - ${count} видео`;
-    container.appendChild(bar);
+    $('exportStatus').textContent = 'Упаковываем слайды…';
+    const blob = await zip.generateAsync({ type: 'blob' });
+    if (!$('exportDialog').open) throw new Error('Сохранение отменено');
+    downloadBlob(blob, `${report.platform}-${report.year}-viktoor.zip`);
+    $('exportStatus').textContent = 'Готово! Слайды сохранены в ZIP. Можно загрузить их в сторис или карусель.'; goal(state.demo ? 'demo_download' : 'download_slides');
+  } catch (error) { $('exportStatus').textContent = `Не получилось сохранить: ${error.message}`; }
+  finally {
+    state.exportBusy = false; $('hideName').disabled = false; $('exportFormat').disabled = false; $('toggleAllSlides').disabled = false;
+    $('slideChoices').inert = false; $('searchChoices').inert = false; updateSelectionLabel();
+  }
+}
+function demoReport() {
+  const year = new Date().getFullYear(); const end = new Date(); end.setHours(12, 0, 0, 0);
+  const start = Math.max(Date.UTC(year, 0, 1, 0), +end - 150 * 86400000);
+  const stamp = (time) => new Date(time).toISOString().slice(0, 19).replace('T', ' ');
+  const videos = [], likes = [], searches = [], comments = [], shares = [];
+  const terms = ['рецепт сырников', 'куда поехать зимой', 'котики', 'как лечь пораньше', 'уютная квартира'];
+  for (let day = 0; start + day * 86400000 <= +end; day++) {
+    const localDay = new Date(start + day * 86400000); localDay.setHours(0, 0, 0, 0);
+    const base = +localDay; if (day % 13 === 0) continue;
+    const count = 20 + day % 9 * 9;
+    for (let i = 0; i < count; i++) {
+      const time = base + (day % 7 === 0 ? 2 : 17) * 3600000 + i * (30 + day % 40) * 1000;
+      if (time > +end) continue;
+      const record = { Date: stamp(time), Link: `demo-${day}-${i}` }; videos.push(record);
+      if (i % 6 === 0) likes.push({ date: record.Date, link: record.Link });
+    }
+    if (day % 3 === 0) searches.push({ Date: stamp(base), SearchTerm: terms[day % terms.length] });
+    if (day % 5 === 0) comments.push({ date: stamp(base), comment: day % 2 ? 'Это я 😂' : 'Сохранил на потом ✨' });
+    if (day % 4 === 0) shares.push({ Date: stamp(base), Link: `shared-${day}`, Method: 'Telegram' });
+  }
+  const data = { Profile: { 'Profile Info': { ProfileMap: { userName: 'твой_ник' } } },
+    'Your Activity': { 'Watch History': { VideoList: videos }, Searches: { SearchList: searches }, 'Share History': { ShareHistoryList: shares } },
+    'Likes and Favorites': { 'Like List': { ItemFavoriteList: likes }, 'Favorite Videos': { FavoriteVideoList: videos.slice(0, 24) } }, Comment: { Comments: { CommentsList: comments } } };
+  const merged = DataProviders.merge([data]); showReport(merged.provider.analyze(merged.data, year, Intl.DateTimeFormat().resolvedOptions().timeZone), true); goal('view_demo');
+}
+document.addEventListener('DOMContentLoaded', () => {
+  document.addEventListener('pointerdown', (event) => {
+    document.querySelectorAll('.activity-chart').forEach((chart) => { if (!chart.querySelector('svg').contains(event.target)) chart.dispatchEvent(new Event('chart-reset')); });
   });
-}
+  window.addEventListener('blur', () => { document.querySelectorAll('.activity-chart').forEach((chart) => chart.dispatchEvent(new Event('chart-reset'))); });
 
-// Описания персон
-function getPersonaDescription(persona) {
-  if (persona.includes("Призрак"))
-    return "Ты смотришь, но не оставляешь следов.";
-  if (persona.includes("Скроллер"))
-    return "Ты можешь листать ленту бесконечно.";
-  if (persona.includes("Критик")) return "Твое мнение всегда важно.";
-  if (persona.includes("Пулемет"))
-    return "Ты раздаешь лайки как бесплатные конфеты.";
-  if (persona.includes("Инфлюенсер"))
-    return "Ты главный дистрибьютор контента среди друзей.";
-  return "Ты уникален в своих предпочтениях.";
-}
 
-// --- Слайд-шоу ---
-function startFullscreenSlideshow() {
-  if (!fsSlidesContainer) return;
-  fsSlidesContainer.innerHTML = "";
-
-  // Создаем DOM элементы слайдов
-  fsSlidesData.forEach((data) => {
-    const slide = document.createElement("div");
-    slide.className = "fs-slide";
-    slide.innerHTML = `
-            <div class="fs-title">${data.title}</div>
-            <div class="fs-value">${data.value}</div>
-            <div class="fs-label">${data.label}</div>
-            ${
-              data.details
-                ? `<div class="fs-details">${data.details}</div>`
-                : ""
-            }
-        `;
-    fsSlidesContainer.appendChild(slide);
-  });
-
-  currentFsSlideIndex = -1;
-  fullscreenSlideshow.style.display = "flex";
-  requestAnimationFrame(() => fullscreenSlideshow.classList.add("visible"));
-  showNextFullscreenSlide();
-}
-
-function showNextFullscreenSlide() {
-  clearTimeout(slideshowTimeoutId); // Сбрасываем предыдущий таймер
-
-  const slides = fsSlidesContainer.querySelectorAll(".fs-slide");
-  const current = fsSlidesContainer.querySelector(".active");
-
-  // Убираем активный класс
-  if (current) current.classList.remove("active");
-
-  currentFsSlideIndex++;
-
-  // Если слайды кончились — закрываем
-  if (currentFsSlideIndex >= slides.length) {
-    endFullscreenSlideshow();
-    return;
-  }
-
-  // Показываем новый
-  slides[currentFsSlideIndex].classList.add("active");
-
-  // Анимация прогресс-бара
-  if (fsProgressBar) {
-    fsProgressBar.style.transition = "none";
-    fsProgressBar.style.width = "0%";
-    void fsProgressBar.offsetWidth; // Магия: заставляет браузер применить стиль немедленно
-    fsProgressBar.style.transition = "width 5s linear"; // 5 секунд на слайд
-    fsProgressBar.style.width = "100%";
-  }
-
-  // Запускаем таймер для следующего слайда
-  slideshowTimeoutId = setTimeout(showNextFullscreenSlide, 5000);
-}
-
-function showPrevFullscreenSlide() {
-  // Если это первый слайд, ничего не делаем или можно закрыть (на твой вкус)
-  if (currentFsSlideIndex <= 0) return;
-
-  clearTimeout(slideshowTimeoutId);
-
-  const slides = fsSlidesContainer.querySelectorAll(".fs-slide");
-  const current = fsSlidesContainer.querySelector(".active");
-
-  if (current) {
-    current.classList.remove("active");
-    // Опционально: добавить класс для анимации ухода вправо
-  }
-
-  currentFsSlideIndex--;
-  slides[currentFsSlideIndex].classList.add("active");
-
-  // Сбрасываем и перезапускаем прогресс-бар
-  if (fsProgressBar) {
-    fsProgressBar.style.transition = "none";
-    fsProgressBar.style.width = "0%";
-    void fsProgressBar.offsetWidth; // force reflow
-    fsProgressBar.style.transition = "width 5s linear";
-    fsProgressBar.style.width = "100%";
-  }
-
-  // Перезапускаем таймер
-  slideshowTimeoutId = setTimeout(showNextFullscreenSlide, 5000);
-}
-
-function endFullscreenSlideshow() {
-  clearTimeout(slideshowTimeoutId);
-  fullscreenSlideshow.classList.remove("visible");
-  setTimeout(() => {
-    fullscreenSlideshow.style.display = "none";
-    mainResults.style.display = "block";
-    requestAnimationFrame(() => mainResults.classList.add("visible"));
-  }, 500);
-}
-
-// --- Шаринг картинки ---
-async function generateAndShareImage() {
-  if (!shareCard || typeof html2canvas === "undefined") {
-    await import("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
-  }
-  reachMetrikaGoal("share_results");
-  updateStatus("Рисуем карточку...", "loading");
-
-  // Заполнение данными
-  if (currentAnalysisResult) {
-    const stats = currentAnalysisResult;
-    const fill = (sel, txt) => {
-      const el = shareCard.querySelector(sel);
-      if (el) el.textContent = txt ?? "";
+  new MutationObserver(syncOverlays).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
+  document.querySelectorAll('dialog').forEach((dialog) => dialog.addEventListener('close', syncOverlays));
+  // Both press and release must be outside: dragging from content must not dismiss it.
+  ['uploadModal', 'exportDialog', 'shareDialog'].forEach((id) => {
+    const dialog = $(id);
+    const isBusy = () => id === 'uploadModal' ? state.busy : state.exportBusy;
+    const outside = (event) => {
+      const bounds = (id === 'shareDialog' ? dialog.querySelector('.share-panel') : dialog).getBoundingClientRect();
+      return event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom;
     };
-
-    fill(".share-year", stats.year);
-    fill(".share-username", stats.profile?.slideInfo?.userName);
-
-    // --- ПЕРСОНА И АДАПТИВНЫЙ ШРИФТ ---
-    const pData = getPersonaDetails(stats);
-    const personaTitle = pData.title;
-
-    fill(".share-persona", personaTitle);
-    fill(".share-desc", pData.desc);
-
-    // Логика уменьшения шрифта
-    const personaEl = shareCard.querySelector(".share-persona");
-    if (personaEl) {
-      const len = personaTitle.length;
-
-      // Сброс на размер по умолчанию (для коротких слов типа "Саппорт")
-      personaEl.style.fontSize = "7.5rem";
-
-      if (len > 15) {
-        // Длинные: "Повелитель ленты" (16), "Дистрибьютор..." (18)
-        personaEl.style.fontSize = "4.2rem";
-      } else if (len > 9) {
-        // Средние: "Исследователь" (13), "На расслабоне" (13)
-        personaEl.style.fontSize = "5.5rem";
-      }
-    }
-    // ----------------------------------
-
-    // Статистика
-    fill(
-      ".share-time",
-      (stats.watchHistory?.slideInfo?.totalWatchTimeHours || 0) + " ч",
-    );
-    fill(".share-likes", nFmt(stats.likes?.slideInfo?.likeCount));
-    fill(".share-sessions", nFmt(stats.watchHistory?.slideInfo?.watchSessions));
-    fill(
-      ".share-videos-watched",
-      nFmt(stats.watchHistory?.slideInfo?.videoCount),
-    );
-  }
-
-  try {
-    const canvas = await html2canvas(shareCard, {
-      backgroundColor: "#050505",
-      scale: 1,
-      useCORS: true,
+    let pressedOutside = false;
+    dialog.addEventListener('pointerdown', (event) => { pressedOutside = event.isPrimary && event.button === 0 && outside(event); });
+    dialog.addEventListener('pointercancel', () => { pressedOutside = false; });
+    dialog.addEventListener('click', (event) => {
+      if (pressedOutside && outside(event) && !isBusy()) dialog.close();
+      pressedOutside = false;
     });
-
-    canvas.toBlob((blob) => {
-      const file = new File([blob], "tiktok-wrapped.png", {
-        type: "image/png",
-      });
-
-      if (navigator.share && navigator.canShare({ files: [file] })) {
-        navigator
-          .share({
-            files: [file],
-            title: "Мой TikTok Wrapped",
-            text: "Смотри, сколько времени я потратил! 👉 tiktok.viktoor.ru",
-          })
-          .catch(console.error);
-      } else {
-        const link = document.createElement("a");
-        link.download = "tiktok-wrapped.png";
-        link.href = canvas.toDataURL();
-        link.click();
-      }
-      updateStatus("Готово!", "success");
-      setTimeout(() => updateStatus(""), 2000);
-    });
-  } catch (e) {
-    console.error(e);
-    updateStatus("Ошибка: " + e.message, "error");
-  }
-}
-
-let generatedBlobs = [];
-let cachedSlidesBlobs = null;
-
-async function generateCarousel() {
-  reachMetrikaGoal("download_slides");
-  if (cachedSlidesBlobs && cachedSlidesBlobs.length > 0) {
-    showSlidesModal(cachedSlidesBlobs);
-    return;
-  }
-
-  // Подгрузка библиотек
-  if (typeof html2canvas === "undefined")
-    await import("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
-  if (typeof JSZip === "undefined")
-    await import("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js");
-
-  // 2. ПОКАЗЫВАЕМ ОВЕРЛЕЙ ЗАГРУЗКИ
-  const btn = document.getElementById("downloadSlidesButton");
-  const btnText = document.getElementById("slidesBtnText");
-  const originalText = btnText ? btnText.textContent : "Слайды TikTok";
-
-  // ВКЛЮЧАЕМ РЕЖИМ ЗАГРУЗКИ
-  if (btn) {
-    btn.classList.add("btn-progress");
-    btn.style.setProperty("--progress", "0%");
-  }
-
-  updateStatus("Генерируем слайды...", "loading");
-  if (!currentAnalysisResult) return;
-  const stats = currentAnalysisResult;
-
-  const userName = stats.profile?.slideInfo?.userName || "User";
-
-  // --- 1. ЗАПОЛНЕНИЕ ДАННЫХ ---
-
-  // Все слайды: ставим никнейм в хедер
-  document
-    .querySelectorAll(".slide-header")
-    .forEach((el) => (el.textContent = userName));
-  document.querySelector(".s-user-badge").textContent = userName;
-  document.querySelector(".s-year-huge").textContent = stats.year;
-
-  // Получаем смешные фразы
-  const phrases = TikTokAnalyzer.getFunPhrases(stats);
-
-  // Слайд 2: Время
-  const hours = stats.watchHistory?.slideInfo?.totalWatchTimeHours || 0;
-  document.getElementById("sTime").textContent = hours + " ч";
-  document.getElementById("sTimeComment").textContent = phrases.timePhrase;
-
-  // Слайд 3: Видео
-  const videos = stats.watchHistory?.slideInfo?.videoCount || 0;
-  document.getElementById("sVideos").textContent = nFmt(videos);
-  document.getElementById("sVidComment").textContent = phrases.videoPhrase;
-
-  // Слайд 4: Вайб
-  const pData = getPersonaDetails(stats);
-  const pEl = document.getElementById("sPersona");
-  pEl.textContent = pData.title;
-  // Адаптив шрифта
-  if (pData.title.length > 15) pEl.style.fontSize = "6rem";
-  else if (pData.title.length > 10) pEl.style.fontSize = "8rem";
-  else pEl.style.fontSize = "10rem";
-
-  document.getElementById("sDesc").textContent = pData.desc;
-
-  // Слайд 5: Лайки
-  const likes = stats.likes?.slideInfo?.likeCount || 0;
-  document.getElementById("sLikes").textContent = nFmt(likes);
-  document.getElementById("sLikeComment").textContent = phrases.likePhrase;
-
-  // --- 2. РЕНДЕР ---
-  generatedBlobs = [];
-  const slideIds = ["slide1", "slide2", "slide3", "slide4", "slide5", "slide6"];
-  const total = slideIds.length;
-
-  try {
-    for (let i = 0; i < total; i++) {
-      // ОБНОВЛЯЕМ КНОПКУ
-      const percent = Math.round((i / total) * 100);
-      if (btn) {
-        btn.style.setProperty("--progress", `${percent}%`);
-        if (btnText) btnText.textContent = `Создаем ${i + 1}/${total}`;
-      }
-
-      // Пауза для UI
-      await new Promise((r) => setTimeout(r, 20));
-
-      const el = document.getElementById(slideIds[i]);
-      const canvas = await html2canvas(el, {
-        backgroundColor: "#050505",
-        scale: 1,
-      });
-      const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
-      generatedBlobs.push({ name: `slide-${i + 1}.png`, blob: blob });
-    }
-
-    // ФИНИШ
-    if (btn) {
-      btn.style.setProperty("--progress", "100%");
-      if (btnText) btnText.textContent = "Готово!";
-    }
-
-    cachedSlidesBlobs = [...generatedBlobs];
-    await new Promise((r) => setTimeout(r, 500));
-
-    showSlidesModal(generatedBlobs);
-  } catch (e) {
-    console.error(e);
-    alert("Ошибка: " + e.message);
-  } finally {
-    // СБРОС КНОПКИ (Всегда)
-    if (btn) {
-      btn.classList.remove("btn-progress");
-      btn.style.removeProperty("--progress");
-      if (btnText) btnText.textContent = originalText;
-    }
-  }
-}
-
-// Отображение галереи
-function showSlidesModal(blobs) {
-  const grid = document.getElementById("generatedSlidesGrid");
-  if (!grid) return;
-
-  grid.innerHTML = "";
-
-  blobs.forEach((item, index) => {
-    const url = URL.createObjectURL(item.blob);
-
-    // Контейнер картинки
-    const container = document.createElement("div");
-    container.style.display = "flex";
-    container.style.flexDirection = "column";
-    container.style.gap = "5px";
-
-    // Картинка
-    const img = document.createElement("img");
-    img.src = url;
-    img.style.width = "100%";
-    img.style.borderRadius = "8px";
-    img.style.border = "1px solid #333";
-
-    // Кнопка под картинкой (для удобства на ПК)
-    const downLink = document.createElement("a");
-    downLink.href = url;
-    downLink.download = item.name;
-    downLink.className = "action-btn secondary"; // Используем наш класс кнопки
-    downLink.style.fontSize = "0.8rem";
-    downLink.style.padding = "5px";
-    downLink.innerHTML = `<i class="fas fa-download"></i> Слайд ${index + 1}`;
-
-    // Обертка для клика по картинке
-    const imgLink = document.createElement("a");
-    imgLink.href = url;
-    imgLink.download = item.name;
-    imgLink.appendChild(img);
-
-    container.appendChild(imgLink);
-    container.appendChild(downLink);
-
-    grid.appendChild(container);
+    dialog.addEventListener('close', () => { pressedOutside = false; });
+    dialog.addEventListener('cancel', (event) => { if (isBusy()) event.preventDefault(); });
+    dialog.querySelector('form[method="dialog"]')?.addEventListener('submit', (event) => { if (isBusy()) event.preventDefault(); });
   });
 
-  // Открываем модалку
-  const modal = document.getElementById("slidesModal");
-  if (modal) {
-    modal.style.opacity = "0";
-    modal.style.display = "flex";
-
-    // 2. МАГИЯ: Заставляем браузер "проснуться" и пересчитать размеры
-    // Это триггерит reflow, чтобы анимация сработала
-    void modal.offsetWidth;
-
-    // 3. Теперь плавно показываем
-    modal.style.opacity = "1";
-
-    // Кнопка ZIP
-    const zipBtn = document.getElementById("downloadZipBtn");
-    if (zipBtn) {
-      const newBtn = zipBtn.cloneNode(true);
-      zipBtn.parentNode.replaceChild(newBtn, zipBtn);
-      newBtn.addEventListener("click", () => downloadAsZip(blobs));
-    }
-
-    const closeBtn = document.getElementById("closeSlidesModalBtn");
-    if (closeBtn) {
-      const newClose = closeBtn.cloneNode(true);
-      closeBtn.parentNode.replaceChild(newClose, closeBtn);
-      newClose.addEventListener("click", () => {
-        modal.style.opacity = "0";
-        setTimeout(() => (modal.style.display = "none"), 300);
-      });
-    }
-  }
-}
-
-// Скачивание ZIP (Опционально)
-function downloadAsZip(blobs) {
-  if (typeof JSZip === "undefined") return;
-  const zip = new JSZip();
-  blobs.forEach((item) => zip.file(item.name, item.blob));
-  zip.generateAsync({ type: "blob" }).then((content) => {
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(content);
-    link.download = "tiktok-slides.zip";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  });
-}
-
-// --- Метрика ---
-function reachMetrikaGoal(goal) {
-  if (typeof ym === "function") ym(99841001, "reachGoal", goal);
-}
-
-// --- Инициализация ---
-document.addEventListener("DOMContentLoaded", () => {
-  populateYearSelect();
-  // Event Listeners
-  startButton?.addEventListener("click", () => {
-    showModal(uploadModal);
-    reachMetrikaGoal("start_analysis");
-  });
-
-  downloadSlidesButton?.addEventListener("click", generateCarousel);
-
-  // Drag & Drop
-  zipFileInput?.addEventListener("click", (e) => {
-    // Останавливаем всплытие, чтобы клик по инпуту не триггерил клик по uploadArea снова
-    e.stopPropagation();
-  });
-
-  zipFileInput?.addEventListener("change", function (e) {
-    if (this.files && this.files[0]) {
-      handleFile(this.files[0]);
-    }
-    this.value = "";
-  });
-  uploadArea?.addEventListener("dragover", (e) => {
-    e.preventDefault();
-    uploadArea.classList.add("dragover");
-  });
-  uploadArea?.addEventListener("drop", (e) => {
-    e.preventDefault();
-    uploadArea.classList.remove("dragover");
-    if (e.dataTransfer.files.length > 0) {
-      handleFile(e.dataTransfer.files[0]);
-    }
-  });
-
-  closeSlideshowButton?.addEventListener("click", endFullscreenSlideshow);
-  if (fsSlideshowArea) {
-    // Клик мышкой или тап пальцем
-    fsSlideshowArea.addEventListener("click", (event) => {
-      // Игнорируем клик, если нажали на кнопку закрытия
-      if (event.target.closest("#closeSlideshowButton")) return;
-
-      const clickX = event.clientX;
-      const screenWidth = window.innerWidth;
-
-      // Если клик в левой трети экрана -> Назад
-      if (clickX < screenWidth / 3) {
-        showPrevFullscreenSlide();
-      } else {
-        // Иначе -> Вперед
-        showNextFullscreenSlide();
-      }
-    });
-
-    // Управление клавиатурой
-    window.addEventListener("keydown", (event) => {
-      // Работает только если слайд-шоу видно
-      if (fullscreenSlideshow.style.display === "flex") {
-        if (event.key === "ArrowLeft") showPrevFullscreenSlide();
-        if (event.key === "ArrowRight" || event.key === " ")
-          showNextFullscreenSlide();
-        if (event.key === "Escape") endFullscreenSlideshow();
-      }
-    });
-  }
-
-  storyTrigger?.addEventListener("click", () => {
-    reachMetrikaGoal("play_recap");
-    startFullscreenSlideshow();
-  });
-
-  // Также при нажатии на Enter на аватарке (доступность)
-  storyTrigger?.addEventListener("keydown", (e) => {
-    reachMetrikaGoal("play_recap");
-    if (e.key === "Enter") startFullscreenSlideshow();
-  });
-
-  // Misc
-  resetButton?.addEventListener("click", () => {
-    reachMetrikaGoal("reset_analysis");
-    resetToInitialState();
-  });
-  shareImageButton?.addEventListener("click", generateAndShareImage);
-
-  // Закрытие модалок по клику на фон
-  window.onclick = (e) => {
-    if (e.target === uploadModal) hideModal(uploadModal);
-    const slidesModal = document.getElementById("slidesModal");
-    if (e.target === slidesModal) {
-      // Плавное закрытие (как на кнопке "Закрыть")
-      slidesModal.style.opacity = "0";
-      setTimeout(() => (slidesModal.style.display = "none"), 300);
+  $('shareDialog').addEventListener('close', () => { shareRequest++; });
+  $('saveSharedImage').onclick = () => { if (sharedBlob) { downloadBlob(sharedBlob, sharedName); savedImageGoal(); } };
+  $('nativeShareImage').onclick = async () => {
+    if (!sharedBlob) return;
+    try { await navigator.share({ files: [new File([sharedBlob], sharedName, { type: 'image/png' })], title: 'Мои итоги TikTok', text: 'Твоя статистика на tiktok.viktoor.ru' }); reportGoal('native_share_success'); }
+    catch (error) { if (error.name !== 'AbortError') $('shareStatus').textContent = 'Не удалось отправить. Сохрани картинку и отправь её вручную.'; }
+  };
+  $('copySiteLink').onclick = async () => {
+    try { await navigator.clipboard.writeText('https://tiktok.viktoor.ru/'); $('shareStatus').textContent = 'Ссылка на сервис скопирована. Личные данные в неё не входят.'; reportGoal('copy_service_link'); }
+    catch { $('shareStatus').textContent = 'Ссылка на сервис: https://tiktok.viktoor.ru/'; }
+  };
+  const currentYear = new Date().getFullYear(); for (let year = currentYear; year >= 2018; year--) $('yearSelect').add(new Option(year === currentYear ? `${year} · текущий` : year, year));
+  ['startButton', 'haveFileButton', 'guideUploadButton'].forEach((id) => $(id).onclick = () => showUpload(id));
+  document.querySelectorAll('a[href="https://www.tiktok.com/setting/download-your-data"]').forEach((link) => link.addEventListener('click', () => goal('request_tiktok_data')));
+  $('previewDemoButton').onclick = demoReport;
+  $('guideButton').onclick = showGuide; $('uploadGuideButton').onclick = showGuide; $('demoButton').onclick = demoReport;
+  $('navGuide').onclick = (event) => { event.preventDefault(); showGuide(); };
+  $('zipFileInput').onchange = (event) => handleFiles(event.target.files);
+  $('uploadArea').ondragover = (event) => { event.preventDefault(); $('uploadArea').classList.add('dragover'); };
+  $('uploadArea').ondragleave = () => $('uploadArea').classList.remove('dragover');
+  $('uploadArea').ondrop = (event) => { event.preventDefault(); $('uploadArea').classList.remove('dragover'); handleFiles(event.dataTransfer.files); };
+  $('closeStory').onclick = closeStory;
+  // Pointer navigation runs on release so holding the side zones pauses too.
+  $('nextStory').onclick = (event) => { if (event.detail === 0) moveStory(1); };
+  $('prevStory').onclick = (event) => { if (event.detail === 0) moveStory(-1); };
+  $('pauseStory').onclick = () => setStoryPaused(!state.paused); $('storyDialog').onclose = clearStoryTimer;
+  $('storyDialog').onkeydown = (event) => {
+    if (event.key === 'ArrowRight') { event.preventDefault(); moveStory(1); }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); moveStory(-1); }
+    if (event.code === 'Space' && !event.target.closest('input, textarea, select, [contenteditable="true"]')) {
+      event.preventDefault();
+      if (!event.repeat) setStoryPaused(!state.paused);
     }
   };
-
-  // Демо режим
-  demoButton?.addEventListener("click", () => {
-    reachMetrikaGoal("view_demo");
-    // Создаем фейк-данные для демо
-    const fakeData = {
-      Profile: { "Profile Info": { ProfileMap: { userName: "DemoUser" } } },
-      "Your Activity": {
-        "Watch History": {
-          VideoList: Array(5230).fill({
-            Date: `${new Date().getFullYear()}-05-01 12:00:00`,
-          }),
-        },
-        "Like List": {
-          ItemFavoriteList: Array(1200).fill({
-            date: `${new Date().getFullYear()}-05-01 12:00:00`,
-          }),
-        },
-        "Share History": {
-          ShareHistoryList: Array(45).fill({
-            Date: `${new Date().getFullYear()}-05-01 12:00:00`,
-          }),
-        },
-      },
-      Comment: {
-        Comments: {
-          CommentsList: Array(300).fill({
-            date: `${new Date().getFullYear()}-05-01 12:00:00`,
-            comment: "Wow! 😂",
-          }),
-        },
-      },
-      "Tiktok Live": {
-        "Watch Live History": {
-          WatchLiveMap: {
-            a: { WatchTime: `${new Date().getFullYear()}-05-01 12:00:00` },
-          },
-        },
-      },
-    };
-    processJsonText(JSON.stringify(fakeData));
-  });
+  $('storyProgress').onclick = (event) => { const button = event.target.closest('button[data-index]'); if (!button || state.exportBusy) return; state.index = Number(button.dataset.index); state.paused = false; renderStory(); };
+  let gesture = null, holdTimer;
+  $('storyStage').onpointerdown = (event) => {
+    if (state.exportBusy || event.button !== 0) return;
+    gesture = { x: event.clientX, y: event.clientY, wasPaused: state.paused, held: false };
+    $('storyStage').setPointerCapture(event.pointerId);
+    holdTimer = setTimeout(() => { if (gesture) { gesture.held = true; setStoryPaused(true); } }, 180);
+  };
+  $('storyStage').onpointerup = (event) => {
+    clearTimeout(holdTimer); if (!gesture) return;
+    const previous = gesture; gesture = null;
+    const distance = event.clientX - previous.x;
+    if (previous.held && !previous.wasPaused && !document.hidden && document.hasFocus()) setStoryPaused(false);
+    if (Math.abs(distance) > 50) moveStory(distance < 0 ? 1 : -1);
+    else if (!previous.held && Math.abs(event.clientY - previous.y) < 30) moveStory(event.clientX < innerWidth / 2 ? -1 : 1);
+  };
+  $('storyStage').onpointercancel = () => { clearTimeout(holdTimer); if (gesture?.held && !gesture.wasPaused && !document.hidden && document.hasFocus()) setStoryPaused(false); gesture = null; };
+  ['prevStory', 'nextStory'].forEach((id) => { $(id).onpointerdown = $('storyStage').onpointerdown; });
+  function pauseOnFocusLoss() {
+    clearTimeout(holdTimer); gesture = null;
+    if ($('storyDialog').open) setStoryPaused(true);
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pauseOnFocusLoss(); });
+  window.addEventListener('blur', pauseOnFocusLoss);
+  $('saveStory').onclick = async () => {
+    setStoryPaused(true); $('saveStory').disabled = true; $('storyStatus').textContent = 'Сохраняем…';
+    try { await openShare(state.slides[state.index]); $('storyStatus').textContent = ''; }
+    catch (error) { $('storyStatus').textContent = error.message; } finally { $('saveStory').disabled = false; }
+  };
+  $('hideName').onchange = () => { state.hideName = $('hideName').checked; renderExportChoices(); }; $('exportFormat').onchange = renderExportChoices;
+  $('slideChoices').onchange = (event) => { if (event.target.checked) state.selected.add(event.target.value); else state.selected.delete(event.target.value); updateSelectionLabel(); };
+  $('searchChoices').onchange = (event) => { const item = state.report.details.searches[Number(event.target.dataset.search)]; if (!item) return; if (event.target.checked) state.hiddenSearches.delete(item.text); else state.hiddenSearches.add(item.text); renderExportChoices(); };
+  $('toggleAllSlides').onclick = () => { const all = state.slides.every((slide) => state.selected.has(slide.id)); state.selected = new Set(all ? [] : state.slides.map((slide) => slide.id)); renderExportChoices(); };
+  $('downloadSelected').onclick = downloadSelected;
+  const steps = [...document.querySelectorAll('.guide-steps details')];
+  try { const saved = localStorage.getItem('guide-step'); if (saved) steps.forEach((step) => { step.open = step.dataset.step === saved; }); } catch {}
+  steps.forEach((step) => step.addEventListener('toggle', () => { if (!step.open) return; steps.forEach((other) => { if (other !== step) other.open = false; }); try { localStorage.setItem('guide-step', step.dataset.step); } catch {} }));
 });

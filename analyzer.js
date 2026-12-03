@@ -16,24 +16,30 @@ const TikTokAnalyzer = {
 
   // Preserve recorded views; estimate only missing calendar days. Four weeks
   // are required so a tiny archive cannot produce an enormous annual result.
-  estimateViews(videos, year, timezone) {
+  estimateViews(videos, year, timezone, coverage = []) {
     if (!videos.length) return { count: 0, multiplier: 1, days: 0, method: "none" };
     const dayMs = 86400000;
     const first = this.calendarDate(videos[0].date, timezone);
     const last = this.calendarDate(videos.at(-1).date, timezone);
-    const days = Math.round((last - first) / dayMs) + 1;
+    const ranges = coverage.length ? coverage.map(([start, end]) => [
+      this.calendarDate(new Date(start), timezone), this.calendarDate(new Date(end), timezone),
+    ]).filter(([start, end]) => start.getUTCFullYear() <= year && end.getUTCFullYear() >= year) : [[first, last]];
+    const isCovered = (day) => ranges.some(([start, end]) => day >= +start && day <= +end);
+    let days = 0;
     const observedDays = Array(7).fill(0);
     const counts = Array(7).fill(0);
-    for (let d = +first; d <= +last; d += dayMs) observedDays[new Date(d).getUTCDay()]++;
+    for (let d = +first; d <= +last; d += dayMs) {
+      if (isCovered(d)) { observedDays[new Date(d).getUTCDay()]++; days++; }
+    }
     for (const v of videos) counts[this.calendarDate(v.date, timezone).getUTCDay()]++;
     const currentYear = this.calendarDate(new Date(), timezone).getUTCFullYear();
     const end = year < currentYear ? new Date(Date.UTC(year, 11, 31)) : last;
     let count = videos.length;
     if (days >= 28 && videos.length >= 100) {
       for (let d = Date.UTC(year, 0, 1); d <= +end; d += dayMs) {
-        if (d >= +first && d <= +last) continue;
+        if (isCovered(d)) continue;
         const weekday = new Date(d).getUTCDay();
-        count += counts[weekday] / observedDays[weekday];
+        count += observedDays[weekday] ? counts[weekday] / observedDays[weekday] : videos.length / days;
       }
     }
     count = Math.round(count);
@@ -47,7 +53,7 @@ const TikTokAnalyzer = {
     if (!dateString || typeof dateString !== "string" || dateString === "N/A")
       return null;
     const match = dateString.match(
-      /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})$/
+      /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\s*UTC|Z)?$/
     );
     if (!match) return null;
     const [, year, month, day, hours, minutes, seconds] = match.map(Number);
@@ -103,7 +109,7 @@ const TikTokAnalyzer = {
     };
   },
 
-  processWatchHistory(watchSection, year, timezone) {
+  processWatchHistory(watchSection, year, timezone, coverage = []) {
     const videoList = watchSection?.VideoList || [];
     const yearVideos = [];
     const hourlyActivity = new Array(24).fill(0);
@@ -204,7 +210,7 @@ const TikTokAnalyzer = {
     let finalVideos = count;
     let finalSessions = realSessions;
 
-    const estimate = this.estimateViews(yearVideos, year, timezone);
+    const estimate = this.estimateViews(yearVideos, year, timezone, coverage);
     finalVideos = estimate.count;
     finalHours = Math.round(finalVideos * avgWatchTimeSec / 3600);
     finalSessions = Math.round(realSessions * estimate.multiplier);
@@ -408,7 +414,7 @@ const TikTokAnalyzer = {
     results.watchHistory = this.processWatchHistory(
       activity["Watch History"],
       year,
-      timezone
+      timezone, data._watchCoverage || []
     );
 
     // Достаем даты
@@ -430,7 +436,12 @@ const TikTokAnalyzer = {
       year, timezone
     );
     results.live = this.processLive(data["TikTok Live"] || data["Tiktok Live"], year, timezone);
-    if (!results.watchHistory.slideInfo.realVideoCount && !results.likes.slideInfo.likeCount &&
+    const extraLists = [activity.Searches?.SearchList, data['Likes and Favorites']?.['Favorite Videos']?.FavoriteVideoList];
+    const hasExtraActivity = extraLists.some((list) => (list || []).some((item) => {
+      const date = this.parseDateString(item.Date || item.date);
+      return date && this.calendarDate(date, timezone).getUTCFullYear() === year;
+    }));
+    if (!hasExtraActivity && !results.watchHistory.slideInfo.realVideoCount && !results.likes.slideInfo.likeCount &&
         !results.comments.slideInfo.commentCount && !results.shares.slideInfo.shareCount && !results.live.slideInfo.liveCount) {
       throw new Error(`В архиве нет активности за ${year} год. Выберите другой год или проверьте выбранные разделы выгрузки.`);
     }

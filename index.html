@@ -3,9 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="dark only" />
-    <meta name="theme-color" content="#050505" />
-    <meta name="msapplication-navbutton-color" content="#050505" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#faf4df" />
+    <meta name="msapplication-navbutton-color" content="#faf4df" />
     <meta
       name="apple-mobile-web-app-status-bar-style"
       content="black-translucent"
@@ -13,7 +13,7 @@
     <link rel="canonical" href="https://tiktok.viktoor.ru/" />
 
     <title>
-      Итоги года в TikTok: Узнай, сколько времени ты потратил (Анализ JSON)
+      Итоги года в TikTok — статистика и время просмотров | tiktok.viktoor.ru
     </title>
     <meta
       name="description"
@@ -27,7 +27,7 @@
     <!-- Open Graph / Facebook Card Meta Tags -->
     <meta
       property="og:title"
-      content="Твоя статистика TikTok - Узнай итоги своей активности за год"
+      content="tiktok.viktoor.ru — твои итоги TikTok"
     />
     <meta
       property="og:description"
@@ -35,20 +35,20 @@
     />
     <meta
       property="og:image"
-      content="https://viktormalyuchenko.github.io/tiktok-stats-analyzer/images/og-image.png"
+      content="https://tiktok.viktoor.ru/images/og-image.png"
     />
     <meta
       property="og:url"
-      content="https://viktormalyuchenko.github.io/tiktok-stats-analyzer/"
+      content="https://tiktok.viktoor.ru/"
     />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Твоя статистика TikTok" />
+    <meta property="og:site_name" content="tiktok.viktoor.ru" />
 
     <!-- Twitter Card Meta Tags -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta
       name="twitter:title"
-      content="Твоя статистика TikTok - Узнай итоги своей активности за год"
+      content="tiktok.viktoor.ru — твои итоги TikTok"
     />
     <meta
       name="twitter:description"
@@ -56,14 +56,14 @@
     />
     <meta
       name="twitter:image"
-      content="https://viktormalyuchenko.github.io/tiktok-stats-analyzer/images/og-image.png"
+      content="https://tiktok.viktoor.ru/images/og-image.png"
     />
     <meta
       name="twitter:url"
-      content="https://viktormalyuchenko.github.io/tiktok-stats-analyzer/"
+      content="https://tiktok.viktoor.ru/"
     />
 
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="v3.css" />
     <link rel="icon" href="images/favicon.ico" type="image/x-icon" />
     <link
       rel="apple-touch-icon"
@@ -98,6 +98,8 @@
       referrerpolicy="no-referrer"
     />
     <script defer src="analyzer.js"></script>
+    <script defer src="providers.js"></script>
+    <script defer src="report.js"></script>
     <script defer src="script.js"></script>
     <!-- Yandex.Metrika counter -->
     <script type="text/javascript">
@@ -148,1171 +150,184 @@
       window.yaContextCb = window.yaContextCb || [];
     </script>
     <script src="https://yandex.ru/ads/system/context.js" async></script>
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@graph": [
-          {
-            "@type": "SoftwareApplication",
-            "name": "TikTok Stats: Итоги года и Анализ времени",
-            "description": "Бесплатный инструмент для просмотра статистики TikTok. Узнай, сколько времени ты просидел в приложении, посмотри историю просмотров и лайков из файла JSON. Работает локально в браузере.",
-            "applicationCategory": "UtilitiesApplication",
-            "operatingSystem": "Any",
-            "url": "https://tiktok.viktoor.ru/",
-            "screenshot": "https://viktormalyuchenko.github.io/tiktok-stats-analyzer/images/og-image.png",
-            "offers": {
-              "@type": "Offer",
-              "price": "0",
-              "priceCurrency": "RUB"
-            },
-            "author": {
-              "@type": "Person",
-              "name": "Viktor Malyuchenko",
-              "url": "https://viktormalyuchenko.github.io"
-            }
-          },
-          {
-            "@type": "FAQPage",
-            "mainEntity": [
-              {
-                "@type": "Question",
-                "name": "Как узнать, сколько времени я просидел в Тик Токе?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Скачайте файл данных (JSON) в настройках TikTok и загрузите его в наш анализатор. Сервис покажет число просмотров, время в ленте и среднюю активность в день. Методика расчёта доступна рядом с отчётом."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Как открыть файл JSON или ZIP из TikTok?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Вам не нужны специальные программы. Просто перетащите скачанный ZIP-архив или файл user_data.json в окно загрузки на нашем сайте. Скрипт сам найдет и визуализирует нужные данные."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Безопасно ли загружать сюда файл?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Да, абсолютно. Обработка происходит Client-Side (на вашем устройстве). Файл не отправляется на сервер, и никто, кроме вас, не видит эту статистику."
-                }
-              },
-              {
-                "@type": "Question",
-                "name": "Почему статистика просмотров только за полгода?",
-                "acceptedAnswer": {
-                  "@type": "Answer",
-                  "text": "Это ограничение платформы TikTok. С 2023 года в выгрузке данных история просмотров ('Browsing History') доступна только за последние 180 дней. Лайки и комментарии доступны за всё время."
-                }
-              }
-            ]
-          }
-        ]
+    <script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "name": "tiktok.viktoor.ru — итоги года в TikTok",
+      "description": "Бесплатный инструмент для просмотра статистики TikTok. Узнай, сколько времени ты просидел в приложении, посмотри историю просмотров и лайков из файла JSON. Работает локально в браузере.",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Any",
+      "url": "https://tiktok.viktoor.ru/",
+      "screenshot": "https://tiktok.viktoor.ru/images/og-image.png",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "RUB"
+      },
+      "author": {
+        "@type": "Person",
+        "name": "Viktor Malyuchenko",
+        "url": "https://viktormalyuchenko.github.io"
       }
-    </script>
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Как сделать итоги года в TikTok за 2026?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Запроси данные в формате JSON, скачай ZIP и загрузи его на этой странице. Выбери 2026 год: откроется отчёт с цифрами и заметной кнопкой запуска сторис. После просмотра можно вернуться к отчёту и сохранить карточки."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Это официальный сервис TikTok?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Нет. TikTok Viktoor — независимый сервис для анализа твоей выгрузки. Он не связан с TikTok или ByteDance и не требует входа в аккаунт."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Как запросить файл и какие разделы выбрать?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "В TikTok открой настройки → «Скачать данные» и выбери JSON. Нужны «Ваша активность», «Лайки и Избранное» и «Комментарии». «Профиль и настройки» добавляет ник, «Личные сообщения» — статистику собеседников. Подробная инструкция находится выше."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Сколько ждать и какой файл загружать?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Дождись готовности на вкладке «Скачать данные» в TikTok. Подготовка может занять время. Сохрани исходный ZIP или JSON из него; распаковывать ZIP для нашего сервиса не обязательно. TXT не поддерживается."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Почему JSON, а не TXT?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "JSON сохраняет структуру разделов и событий, которую читает анализатор. TXT удобен для чтения человеком, но наш сервис его не разбирает. Переименование TXT в JSON не меняет формат: нужно запросить новую выгрузку."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Куда попадёт мой файл?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Содержимое читается в твоём браузере и не отправляется на наш сервер. На сайте работают счётчик посещений и рекламные библиотеки, но содержимое архива им не передаётся. Для анализа не нужен пароль."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Можно ли публиковать сам архив?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Лучше делиться готовыми карточками. В архиве могут быть личные сообщения, поисковые запросы и сведения об аккаунте. Перед сохранением карточек можно скрыть ник и убрать отдельные поисковые запросы."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Почему просмотры есть не за весь год?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "TikTok может выдавать ограниченный период истории. Чтобы показать годовые итоги, сервис дополняет отсутствующие дни средней активностью соответствующих дней недели. При небольшом объёме истории оценка не применяется. Подробности доступны в блоке «Как считаются итоги?» отчёта."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Можно объединить несколько выгрузок?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Да, выбери ZIP или JSON одного аккаунта одновременно. Повторяющиеся события будут учтены один раз, а история из старого архива дополнит новый. Файлы разных аккаунтов объединять нельзя."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Что считается просмотром и заходом?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Просмотр — отдельная запись истории видео. Заход объединяет соседние просмотры, между которыми прошло не более 30 минут. Это правило анализа событий, а не запись фактического открытия приложения."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Откуда берётся время просмотра?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "В проверенных файлах нет длительности каждого просмотра. Для общего времени используется допущение 15 секунд на видео. Рекордный заход определяется по времени первого и последнего события. Системное экранное время телефона считается иначе."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Это бесплатно и работает на телефоне?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Да. Загрузить файл, посмотреть сторис и сохранить изображения можно бесплатно в браузере телефона или компьютера. Для больших архивов удобнее компьютер. Установка приложения не нужна."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Как управлять сторис и поделиться итогами?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Короткий тап переключает слайд, долгое удержание ставит показ на паузу. На компьютере пауза включается пробелом. Кнопка «Поделиться» открывает картинку для сохранения; общая карточка доступна также в отчёте."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Почему в отчёте нет лайков или комментариев?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Выгрузка могла не включать нужный раздел, либо в выбранном году нет таких событий. Проверь выбранные категории данных и год. Пустые разделы не превращаются в выдуманную статистику."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Будут ли итоги Instagram Reels?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Пока поддерживается TikTok. Instagram планируем добавить отдельно после проверки его формата данных."
+          }
+        }
+      ]
+    }
+  ]
+}</script>
     <meta
       name="google-site-verification"
       content="Ihz5Cd5vkNkVuh36pZjbyhECtbKBY5oZu7pMs4t5kXU"
     />
-  </head>
+  <script defer src="support.js"></script>
+</head>
 
   <body>
-    <nav class="site-nav">
-      <a href="./" class="nav-logo">
-        <span style="color: white">TikTok</span
-        ><span style="color: var(--color-tiktok-cyan)">Stats</span>
-      </a>
-      <a
-        href="https://pay.cloudtips.ru/p/fdadfe9d"
-        target="_blank"
-        class="donate-btn"
-        title="Поддержать автора"
-      >
-        <i class="fas fa-coffee"></i> <span>Поддержать</span>
-      </a>
-    </nav>
-
-    <!-- Контейнер для основного контента (до результатов) -->
-    <div id="mainContent" class="container">
-      <!-- 1. HERO SECTION -->
-      <header class="hero-section">
-        <div class="hero-badge">🔒 100% Безопасно • Обработка в браузере</div>
-        <h1>Твои итоги TikTok.<br />Узнай, сколько жизни потрачено.</h1>
-
-        <p class="hero-desc">
-          Полная статистика твоей активности: время в ленте, любимые авторы и
-          скрытые привычки.<br />
-          Безопасно, бесплатно и работает без интернета.
-        </p>
-
-        <div class="header-buttons">
-          <button id="startButton" aria-label="Начать анализ">
-            <i class="fas fa-file-import"></i> Загрузить файл
-          </button>
-          <button
-            id="demoButton"
-            class="secondary-button"
-            aria-label="Посмотреть демо"
-          >
-            <i class="fas fa-play"></i> Смотреть Демо
-          </button>
-        </div>
-
-        <!-- Визуальное превью результата (абстрактное) -->
-        <div class="hero-visual">
-          <div class="visual-card v-persona">🔮 Твой вайб</div>
-          <div class="visual-card v-hours">753 ч</div>
-          <div class="visual-card v-graph">
-            <span></span><span></span><span></span><span></span><span></span>
-          </div>
-        </div>
-      </header>
-
-      <!-- 2. FEATURES (Что внутри) -->
-      <section class="features-grid">
-        <div class="feature-item">
-          <div class="feat-icon">✨</div>
-          <h3>Твой стиль</h3>
-          <!-- Заменили Архетип -->
-          <p>
-            Узнай, кто ты в мире TikTok: "Хранитель скролла", "Саппорт" или
-            "Критик".
-          </p>
-        </div>
-        <div class="feature-item">
-          <div class="feat-icon">🌙</div>
-          <h3>Режим сна</h3>
-          <p>
-            Анализ ночной активности. Узнай, сколько ночей ты провел в ленте.
-          </p>
-        </div>
-        <div class="feature-item">
-          <div class="feat-icon">📊</div>
-          <h3>Вовлеченность</h3>
-          <p>
-            Насколько ты щедр на лайки? Твои пиковые месяцы и статистика
-            комментариев.
-          </p>
-        </div>
+    <nav class="site-nav" aria-label="Главное меню"><a class="brand" href="/">tiktok.viktoor.ru<span>твоя статистика TikTok ↗</span></a><div><a href="#guide" id="navGuide">Как это работает</a><a class="nav-support" href="https://pay.cloudtips.ru/p/fdadfe9d" target="_blank" rel="noopener">Поддержать ♡</a></div></nav>
+    <main id="mainContent">
+      <section class="hero wrap">
+        <div class="hero-copy"><p class="eyebrow"><span class="live-dot"></span> TIKTOK VIKTOOR · ИТОГИ 2026</p><h1>Твои итоги TikTok.<br>Кажется, ты<br><em>просто листал.</em></h1><p class="hero-description">Все твои «ещё одно видео» — в одной истории.<br>Время, рекорды, ночные заходы и твой стиль в ленте.</p><div class="hero-actions"><button class="button primary" id="startButton">У меня есть файл ↗</button><button class="button light" id="guideButton">Как получить файл</button></div><button class="text-button" id="demoButton">▷ Посмотреть пример итогов</button><p class="privacy-line">◈ Без пароля · Файлы остаются в твоём браузере</p></div>
+        <div class="hero-art" aria-label="Пример карточек итогов"><div class="art-orbit">✳</div><div class="preview-card preview-peach"><span>ТВОЙ РЕКОРД</span><strong>1 ч<br>38 мин</strong><small>Зашёл на минутку.</small></div><div class="preview-card preview-purple"><span>ТВОЙ СТИЛЬ В ЛЕНТЕ</span><strong>Ночной<br>поставщик<br>мемов</strong><small>Всё интересное — после полуночи.</small></div><div class="preview-card preview-lime"><span>ТВОЙ ГОД В TIKTOK</span><strong>Ещё<br>одно<br>видео.</strong><small>Знакомая история?</small></div><span class="art-caption">Твои привычки. Красиво и немного смешно.</span></div>
       </section>
-
-      <!-- 3. HOW TO (Инструкция) -->
-      <section class="steps-section">
-        <h2>Как это работает?</h2>
-        <div class="steps-row">
-          <div class="step-card">
-            <div class="step-num">1</div>
-            <h4>Запроси данные</h4>
-            <p>
-              В приложении TikTok: <br />Настройки → Аккаунт → Скачать данные.
-            </p>
-          </div>
-          <div class="step-card">
-            <div class="step-num">2</div>
-            <h4>Подожди</h4>
-            <p>TikTok готовит файл несколько дней. Ты получишь уведомление.</p>
-          </div>
-          <div class="step-card">
-            <div class="step-num">3</div>
-            <h4>Загрузи сюда</h4>
-            <p>Перетащи полученный ZIP-архив или JSON файл на этот сайт.</p>
-          </div>
-        </div>
-        <div class="steps-note">
-          <i class="fas fa-shield-alt"></i>
-          Мы не видим ваши данные. Весь анализ происходит внутри вашего
-          браузера.
-        </div>
+      <section class="quote-marquee" aria-label="Знакомые истории из ленты">
+        <div class="marquee-window"><div class="marquee-track"><div class="marquee-group"><p class="quote-bubble">Зашёл на пять минут. Телефон успел состариться.</p><p class="quote-bubble">«Ещё одно видео» — самая длинная единица времени.</p><p class="quote-bubble">Будильник уже проснулся. Ты ещё не ложился.</p><p class="quote-bubble">Лайкнул, сохранил, отправил. Друзья теперь тоже не спят.</p><p class="quote-bubble">Твой палец прошёл больше, чем ты за день.</p><p class="quote-bubble">Открыл TikTok за рецептом. Вышел экспертом по капибарам.</p><p class="quote-bubble">Сохранено на потом. Потом пока не наступило.</p><p class="quote-bubble">Лента закончится. Шутка, конечно.</p><p class="quote-bubble">Твои поисковые запросы знают сюжет лучше тебя.</p><p class="quote-bubble">Телефон попросил зарядку. Ты попросил ещё одно видео.</p></div><div class="marquee-group" aria-hidden="true"><p class="quote-bubble">Зашёл на пять минут. Телефон успел состариться.</p><p class="quote-bubble">«Ещё одно видео» — самая длинная единица времени.</p><p class="quote-bubble">Будильник уже проснулся. Ты ещё не ложился.</p><p class="quote-bubble">Лайкнул, сохранил, отправил. Друзья теперь тоже не спят.</p><p class="quote-bubble">Твой палец прошёл больше, чем ты за день.</p><p class="quote-bubble">Открыл TikTok за рецептом. Вышел экспертом по капибарам.</p><p class="quote-bubble">Сохранено на потом. Потом пока не наступило.</p><p class="quote-bubble">Лента закончится. Шутка, конечно.</p><p class="quote-bubble">Твои поисковые запросы знают сюжет лучше тебя.</p><p class="quote-bubble">Телефон попросил зарядку. Ты попросил ещё одно видео.</p></div></div></div>
       </section>
-
-      <!-- 4. FAQ (Native Details - Работает без JS) -->
-      <section class="faq" aria-label="Часто задаваемые вопросы">
-        <h2>Часто задаваемые вопросы</h2>
-
-        <details class="faq-item">
-          <summary>Безопасно ли загружать сюда мой файл?</summary>
-          <div class="faq-content">
-            <p>
-              Да, абсолютно. Вся обработка происходит
-              <strong>локально на вашем устройстве</strong>. Файл не
-              отправляется на сервер. Вы можете отключить интернет перед
-              загрузкой файла, и сайт все равно будет работать.
-            </p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>Как скачать данные из TikTok?</summary>
-          <div class="faq-content">
-            <p>
-              Профиль → Меню (☰) → Настройки и конфиденциальность → Аккаунт →
-              Скачать данные. Выберите формат <strong>JSON</strong>.
-            </p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>Почему нужно ждать файл?</summary>
-          <div class="faq-content">
-            <p>
-              TikTok собирает огромный архив вашей активности. Подготовка этого
-              архива на серверах компании занимает время (обычно 2-4 дня).
-            </p>
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>Почему статистика только за полгода?</summary>
-          <div class="faq-content">
-            <p>
-              TikTok изменил политику выдачи данных. Теперь история просмотров
-              ("Browsing History") предоставляется только за последние 180 дней.
-              Лайки и комментарии обычно доступны за всё время.
-            </p>
-          </div>
-        </details>
-      </section>
-
-      <!-- 5. SEO TEXT (Старый текст, свернут или внизу) -->
-      <section
-        class="seo-text"
-        style="margin-top: 80px; color: var(--text-secondary)"
-      >
-        <h2 style="color: white; margin-bottom: 20px">
-          Как посмотреть свою статистику в Тик Ток?
-        </h2>
-
-        <div style="display: grid; gap: 30px">
-          <div>
-            <h3 style="color: white; font-size: 1.2rem; margin-bottom: 10px">
-              Сколько видео я посмотрел в Тик Токе?
-            </h3>
-            <p>
-              Стандартные инструменты приложения ("Экранное время") показывают
-              только данные за неделю. Наш сервис анализирует
-              <strong>архив данных (JSON)</strong> и показывает точную цифру за
-              весь год (или за доступный период), а также считает среднее время
-              в день.
-            </p>
-          </div>
-
-          <div>
-            <h3 style="color: white; font-size: 1.2rem; margin-bottom: 10px">
-              Анализатор файла TikTok (JSON/ZIP)
-            </h3>
-            <p>
-              Чтобы увидеть свои "Итоги года", вам нужно запросить файл с
-              данными в настройках. Наш алгоритм безопасно обрабатывает этот
-              файл прямо в вашем браузере, создавая подробный отчет с графиками
-              активности и вашим психологическим портретом.
-            </p>
-          </div>
-
-          <div>
-            <h3 style="color: white; font-size: 1.2rem; margin-bottom: 10px">
-              Безопасна ли проверка активности?
-            </h3>
-            <p>
-              Да. В отличие от ботов в Telegram или сомнительных приложений, наш
-              сайт <strong>не требует пароля</strong> от аккаунта и не загружает
-              ваши личные данные на сервер. Всё происходит на вашем телефоне или
-              компьютере.
-            </p>
-          </div>
-        </div>
-      </section>
-      <footer class="site-footer">
-        <div class="footer-container">
-          <!-- Колонка 1: Бренд -->
-          <div class="footer-col">
-            <div class="footer-logo">
-              <span style="color: white">TikTok</span
-              ><span style="color: var(--color-tiktok-cyan)">Stats</span>
-            </div>
-            <p class="footer-desc">
-              Неофициальный инструмент для анализа личной статистики. Безопасно,
-              бесплатно, open-source.
-            </p>
-            <div class="footer-disclaimer">
-              Not affiliated with TikTok Inc. or ByteDance Ltd.
-            </div>
-          </div>
-
-          <!-- Колонка 2: Навигация -->
-          <div class="footer-col">
-            <h4>Меню</h4>
-            <ul class="footer-links">
-              <li><a href="./">Главная</a></li>
-              <li>
-                <a
-                  href="#"
-                  onclick="
-                    document.getElementById('uploadModal').style.display =
-                      'flex';
-                    return false;
-                  "
-                  >Загрузить файл</a
-                >
-              </li>
-              <li><a href="articles/">База знаний (Блог)</a></li>
-            </ul>
-          </div>
-
-          <!-- Колонка 3: Полезные статьи (SEO) -->
-          <div class="footer-col">
-            <h4>Популярное</h4>
-            <ul class="footer-links">
-              <li>
-                <a href="articles/tiktok-screen-time.html"
-                  >Как узнать экранное время?</a
-                >
-              </li>
-              <li>
-                <a href="articles/tiktok-wrapped-2025.html"
-                  >TikTok Wrapped 2025</a
-                >
-              </li>
-              <li>
-                <a href="articles/how-to-open-tiktok-json.html"
-                  >Чем открыть JSON файл?</a
-                >
-              </li>
-              <li>
-                <a href="articles/how-to-see-stats.html">Статистика аккаунта</a>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <div class="footer-bottom">
-          <p>&copy; 2026 TikTok Stats Analyzer. Разработано энтузиастами.</p>
-          <div class="footer-socials">
-            <a
-              href="https://github.com/viktormalyuchenko/tiktok-stats-analyzer"
-              target="_blank"
-              title="GitHub"
-              ><i class="fab fa-github"></i
-            ></a>
-          </div>
-        </div>
-      </footer>
-    </div>
-
-    <!-- Конец #mainContent -->
-
-    <!-- Полноэкранное слайд-шоу (скрыт по умолчанию) -->
-    <div
-      id="fullscreenSlideshow"
-      style="display: none"
-      role="region"
-      aria-label="Полноэкранная статистика"
-    >
-      <!-- Добавлен tabindex и aria-label для управления фокусом и доступности -->
-      <div
-        class="fs-slides-container"
-        id="fsSlideshowArea"
-        tabindex="-1"
-        aria-live="polite"
-        aria-atomic="true"
-      >
-        <!-- Сюда будут добавляться полноэкранные слайды JS -->
-      </div>
-      <button
-        id="closeSlideshowButton"
-        class="close-fs-button"
-        aria-label="Закрыть слайд-шоу"
-      >
-        <i class="fas fa-times"></i>
-      </button>
-      <div class="fs-progress-bar-container">
-        <div class="fs-progress-bar"></div>
-      </div>
-    </div>
-
-    <div id="mainResults" class="container" style="display: none">
-      <!-- Шапка дашборда -->
-      <div class="dashboard-header">
-        <div class="user-info">
-          <div
-            class="user-avatar-container"
-            id="storyTrigger"
-            role="button"
-            tabindex="0"
-            title="Запустить Recap"
-          >
-            <!-- Вращающееся кольцо (сделаем его через CSS псевдо-элементы, но класс оставим) -->
-            <div class="user-avatar-ring">
-              <div class="user-avatar" id="avatarBox">
-                <img
-                  id="resAvatarImg"
-                  src=""
-                  alt="Avatar"
-                  style="display: none"
-                  referrerpolicy="no-referrer"
-                />
-                <span id="resAvatarInitials">U</span>
-
-                <!-- НОВОЕ: Слой с иконкой Play -->
-                <div class="play-overlay">
-                  <i class="fas fa-play"></i>
-                </div>
-              </div>
-            </div>
-            <div class="story-label">Смотреть итоги</div>
-          </div>
-
-          <div class="user-details">
-            <h2 id="resUsername">@username</h2>
-            <div class="badges-row">
-              <span class="res-year-badge" id="resYear">2024</span>
-              <!-- Скрытый по умолчанию бейдж диапазона -->
-              <span
-                class="res-range-badge"
-                id="resDateRange"
-                style="display: none"
-              ></span>
-            </div>
-          </div>
-        </div>
-
-        <div class="header-actions">
-          <button id="shareImageButton" class="action-btn">
-            <i class="fas fa-share-alt"></i> Поделиться
-          </button>
-
-          <button id="downloadSlidesButton" class="action-btn secondary">
-            <i class="fas fa-layer-group"></i>
-            <span id="slidesBtnText">Слайды TikTok</span>
-          </button>
-
-          <button id="resetButton" class="action-btn secondary">
-            <i class="fas fa-redo"></i> Заново
-          </button>
-        </div>
-      </div>
-
-      <!-- Бенто Сетка -->
-
-      <div class="bento-grid">
-        <!-- 1. ВАЙБ (Persona) - [2 колонки] -->
-        <div class="bento-card card-persona">
-          <div class="card-header-row">
-            <div class="card-label">Твой вайб</div>
-            <div class="persona-icon" id="personaIcon">✨</div>
-          </div>
-          <div class="persona-content">
-            <div class="persona-title" id="valPersona">Загрузка...</div>
-            <div class="persona-desc" id="valPersonaDesc">...</div>
-            <div class="persona-superpower">
-              <div class="superpower-label" id="personaStatLabel">
-                Твоя суперсила
-              </div>
-              <div class="superpower-value" id="personaStatValue">0</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 2. СКРИН-ТАЙМ (Hero) - [2 колонки] -->
-        <div class="bento-card card-hero">
-          <div class="card-header-row">
-            <div class="card-label">Скрин-тайм</div>
-            <div class="hero-icon"><i class="fas fa-clock"></i></div>
-          </div>
-          <div class="hero-content">
-            <div class="hero-value">
-              <span id="valTotalHours">0</span> <small>ч</small>
-            </div>
-            <div class="hero-subtext" id="valTotalDays">Твои итоги года</div>
-          </div>
-          <div class="hero-footer-grid">
-            <div class="hero-stat-item">
-              <div class="stat-icon"><i class="fas fa-fingerprint"></i></div>
-              <div class="stat-info">
-                <span class="stat-num" id="valSessions">0</span>
-                <span class="stat-lbl">заходов</span>
-              </div>
-            </div>
-            <div class="hero-stat-item highlight">
-              <div class="stat-icon"><i class="fas fa-calendar-day"></i></div>
-              <div class="stat-info">
-                <span class="stat-num"
-                  >≈ <span id="valDailyAvg">0</span> ч</span
-                >
-                <span class="stat-lbl">в день</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 3. ПИКОВЫЙ МЕСЯЦ - [2 колонки] -->
-        <div class="bento-card card-peak">
-          <div class="card-label">Пиковый месяц</div>
-          <div class="peak-value" id="valPeakMonth">...</div>
-          <div class="peak-desc">Твой самый активный период</div>
-          <div class="months-chart" id="monthsChart"></div>
-        </div>
-
-        <!-- 4. ЩЕДРОСТЬ - [1 колонка] -->
-        <div class="bento-card card-ratio">
-          <div class="card-label">Щедрость</div>
-          <div class="ratio-circle">
-            <svg viewBox="0 0 36 36" class="circular-chart">
-              <path
-                class="circle-bg"
-                d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-              />
-              <path
-                class="circle"
-                id="ratioCirclePath"
-                stroke-dasharray="0, 100"
-                d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-              />
-            </svg>
-            <div class="ratio-text"><span id="valLikeRatio">0</span>%</div>
-          </div>
-          <div class="mini-stat-label">лайков на просмотр</div>
-        </div>
-
-        <!-- 5. НОЧНОЙ РЕЖИМ - [1 колонка] -->
-        <div class="bento-card card-night">
-          <div class="card-label">Ночной режим</div>
-          <div class="night-icon"><i class="fas fa-moon"></i></div>
-          <div class="night-val"><span id="valNightPercent">0</span>%</div>
-          <div class="mini-stat-label">видео после 00:00</div>
-        </div>
-
-        <!-- 6. ОСНОВНЫЕ ПОКАЗАТЕЛИ - [1 колонка] -->
-        <div class="bento-card card-general-stats">
-          <div class="gen-stat-item">
-            <i class="fas fa-video" style="color: #fff"></i>
-            <span id="valVideos">0</span>
-          </div>
-          <div class="gen-stat-item">
-            <i class="fas fa-heart" style="color: var(--color-tiktok-pink)"></i>
-            <span id="valLikes">0</span>
-          </div>
-          <div class="gen-stat-item">
-            <i
-              class="fas fa-comment-alt"
-              style="color: var(--color-tiktok-cyan)"
-            ></i>
-            <span id="valComments">0</span>
-          </div>
-          <div class="gen-stat-item">
-            <i class="fas fa-share" style="color: #f4d03f"></i>
-            <span id="valShares">0</span>
-          </div>
-        </div>
-
-        <!-- 7. ОБЩЕНИЕ - [1 колонка] -->
-        <div class="bento-card card-comments-split">
-          <div class="card-label">Комментарии</div>
-
-          <!-- Часть 1: Эмодзи -->
-          <div class="comm-section top-section">
-            <div class="comm-val emoji-val" id="valMainEmoji">😶</div>
-            <div class="comm-lbl">любимый смайл</div>
-          </div>
-
-          <div class="comm-divider"></div>
-
-          <!-- Часть 2: Длина -->
-          <div class="comm-section bot-section">
-            <div class="comm-val">
-              <span id="valAvgCommentLen">0</span> <small>симв.</small>
-            </div>
-            <div class="comm-lbl">ср. длина текста</div>
-          </div>
-        </div>
-
-        <!-- 8. РИТМ ДНЯ - [2 колонки] -->
-        <div class="bento-card card-chart">
-          <div class="chart-header">
-            <div class="card-label">Ритм дня</div>
-            <div class="weekend-badge" id="weekendBadge">...</div>
-          </div>
-          <div class="chart-container" id="hourlyChart"></div>
-        </div>
-      </div>
-
-      <!-- Yandex.RTB R-A-18304330-2 -->
-      <div id="yandex_rtb_R-A-18304330-2"></div>
-
-      <details class="calculation-notes" style="margin-top: 24px; line-height: 1.6">
-        <summary style="cursor: pointer">Как считаются итоги?</summary>
-        <p>TikTok передаёт ограниченную историю просмотров. Мы сохраняем все просмотры из файла,
-          а пропущенную часть года оцениваем по твоей средней активности отдельно для каждого дня недели.
-          Для текущего года считаем только до последней даты истории, без будущих дней.
-          Если в истории меньше четырёх недель или 100 просмотров, используем только имеющиеся данные.</p>
-        <p>Время рассчитывается из среднего просмотра в 15 секунд: длительности в архиве нет.
-          Заходы разделяются паузами более 30 минут. Процент лайков, ночная активность и графики
-          считаются по доступному периоду; лайки, комментарии и репосты — по выбранному году.
-          Итоги помогают увидеть привычки, но не заменяют системный счётчик экранного времени.</p>
-      </details>
-
-      <!-- Секция таблицы (внизу) -->
-      <section
-        id="table"
-        aria-labelledby="table-heading"
-        style="margin-top: 60px"
-      >
-        <h2 id="table-heading" style="text-align: left; font-size: 1.5rem">
-          Детальный отчет
-        </h2>
-        <div class="table-responsive-wrapper">
-          <table id="statsTable" aria-live="polite">
-            <tbody>
-              <!-- JS -->
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-
-    <!-- Скрытый контейнер для генерации (Дизайн: Transparent Vibe) -->
-    <div
-      id="shareCardContainer"
-      style="
-        position: absolute;
-        left: -9999px;
-        top: 0;
-        width: 0;
-        height: 0;
-        overflow: hidden;
-      "
-    >
-      <div
-        id="shareCard"
-        style="
-          width: 1080px;
-          height: 1920px;
-          background: #050505;
-          font-family: &quot;Inter&quot;, sans-serif;
-          position: relative;
-          overflow: hidden;
-          color: white;
-          display: flex;
-          flex-direction: column;
-        "
-      >
-        <!-- Фон (Пятна) -->
-        <div
-          style="
-            position: absolute;
-            top: -300px;
-            left: -300px;
-            width: 1200px;
-            height: 1200px;
-            background: radial-gradient(
-              circle,
-              rgba(110, 207, 203, 0.15) 0%,
-              transparent 70%
-            );
-          "
-        ></div>
-        <div
-          style="
-            position: absolute;
-            bottom: -300px;
-            right: -300px;
-            width: 1200px;
-            height: 1200px;
-            background: radial-gradient(
-              circle,
-              rgba(237, 29, 81, 0.15) 0%,
-              transparent 70%
-            );
-          "
-        ></div>
-
-        <!-- Контент -->
-        <div
-          style="
-            padding: 80px 60px;
-            height: 100%;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            position: relative;
-            z-index: 2;
-          "
-        >
-          <!-- Шапка -->
-          <div style="text-align: center">
-            <div
-              class="share-username"
-              style="
-                font-size: 2.2rem;
-                font-weight: 600;
-                color: #888;
-                margin-bottom: 20px;
-              "
-            >
-              @username
-            </div>
-            <div
-              style="
-                font-size: 3rem;
-                font-weight: 800;
-                text-transform: uppercase;
-                letter-spacing: 3px;
-                color: white;
-              "
-            >
-              Моя статистика
-            </div>
-            <div
-              class="share-year"
-              style="
-                font-size: 7rem;
-                font-weight: 900;
-                line-height: 1;
-                color: #fff;
-              "
-            >
-              2024
-            </div>
-          </div>
-
-          <!-- ВАЙБ (Без фона, просто текст) -->
-          <div style="text-align: center; margin: 40px 0; padding: 0 50px">
-            <div
-              style="
-                font-size: 2.2rem;
-                text-transform: uppercase;
-                color: #666;
-                letter-spacing: 4px;
-                margin-bottom: 30px;
-              "
-            >
-              Мой TikTok Вайб
-            </div>
-
-            <div
-              class="share-persona"
-              style="
-                font-size: 6.5rem;
-                font-weight: 900;
-                line-height: 1.2;
-                margin-bottom: 30px;
-                color: #ffffff;
-                text-shadow: 0 0 30px rgba(255, 255, 255, 0.2);
-                white-space: nowrap;
-              "
-            >
-              Повелитель
-            </div>
-
-            <div
-              class="share-desc"
-              style="
-                font-size: 2.2rem;
-                color: #aaa;
-                line-height: 1.4;
-                max-width: 900px;
-                margin: 0 auto;
-              "
-            >
-              Ты прошел TikTok до конца.
-            </div>
-          </div>
-
-          <!-- СЕТКА СТАТИСТИКИ (Цветные цифры) -->
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px">
-            <!-- Часы (Розовый) -->
-            <div
-              style="
-                background: #111;
-                border-radius: 40px;
-                padding: 40px;
-                text-align: center;
-              "
-            >
-              <div style="font-size: 1.8rem; color: #666; margin-bottom: 10px">
-                Времени
-              </div>
-              <div
-                class="share-time"
-                style="font-size: 4.5rem; font-weight: 800; color: #ff0050"
-              >
-                753 ч
-              </div>
-            </div>
-
-            <!-- Лайки (Циан) -->
-            <div
-              style="
-                background: #111;
-                border-radius: 40px;
-                padding: 40px;
-                text-align: center;
-              "
-            >
-              <div style="font-size: 1.8rem; color: #666; margin-bottom: 10px">
-                Лайков
-              </div>
-              <div
-                class="share-likes"
-                style="font-size: 4.5rem; font-weight: 800; color: #23d5ab"
-              >
-                12K
-              </div>
-            </div>
-
-            <!-- Заходы (Желтый) -->
-            <div
-              style="
-                background: #111;
-                border-radius: 40px;
-                padding: 40px;
-                text-align: center;
-              "
-            >
-              <div style="font-size: 1.8rem; color: #666; margin-bottom: 10px">
-                Заходов
-              </div>
-              <div
-                class="share-sessions"
-                style="font-size: 4.5rem; font-weight: 800; color: #f4d03f"
-              >
-                4,200
-              </div>
-            </div>
-
-            <!-- Видео (Фиолетовый) -->
-            <div
-              style="
-                background: #111;
-                border-radius: 40px;
-                padding: 40px;
-                text-align: center;
-              "
-            >
-              <div style="font-size: 1.8rem; color: #666; margin-bottom: 10px">
-                Видео
-              </div>
-              <div
-                class="share-videos-watched"
-                style="font-size: 4.5rem; font-weight: 800; color: #a600f4"
-              >
-                15K
-              </div>
-            </div>
-          </div>
-
-          <!-- Футер -->
-          <div style="text-align: center; margin-top: 40px">
-            <div
-              style="
-                font-size: 1.8rem;
-                text-transform: uppercase;
-                letter-spacing: 3px;
-                color: #666;
-                margin-bottom: 20px;
-                font-weight: 600;
-              "
-            >
-              Больше статистики на
-            </div>
-            <!-- Кнопка (Сплошной черный фон) -->
-            <div
-              style="
-                font-size: 2.5rem;
-                font-weight: 700;
-                color: #fff;
-                background: #000;
-                border: 3px solid #222;
-                display: inline-block;
-                padding: 20px 60px;
-                border-radius: 100px;
-              "
-            >
-              <span style="color: #fff">tiktok.</span
-              ><span style="color: #23d5ab">viktoor.ru</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div
-      id="slidesContainer"
-      style="
-        position: absolute;
-        left: -9999px;
-        top: 0;
-        width: 0;
-        height: 0;
-        overflow: hidden;
-      "
-    >
-      <!-- Общий стиль фона для копирования -->
-      <!-- СЛАЙД 1: ОБЛОЖКА -->
-      <div id="slide1" class="tiktok-slide">
-        <div class="slide-bg"></div>
-        <div class="slide-content centered">
-          <div class="s-year-huge">2025</div>
-          <div class="s-title-main">TIKTOK<br />ИТОГИ</div>
-          <div class="s-user-badge">@username</div>
-        </div>
-        <div class="slide-footer">
-          <div class="s-footer-pill">
-            <span>tiktok.</span
-            ><span style="color: var(--color-tiktok-cyan)">viktoor.ru</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- СЛАЙД 2: ВРЕМЯ -->
-      <div id="slide2" class="tiktok-slide">
-        <div class="slide-bg"></div>
-        <div class="slide-header">@username</div>
-        <div class="slide-content centered">
-          <div class="s-label">Время в потоке</div>
-          <div class="s-big-val color-pink" id="sTime">0 ч</div>
-          <div class="s-comment" id="sTimeComment">Загрузка...</div>
-        </div>
-        <div class="slide-footer">
-          <div class="s-footer-pill">
-            <span>tiktok.</span
-            ><span style="color: var(--color-tiktok-cyan)">viktoor.ru</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- СЛАЙД 3: ВИДЕО (Новый) -->
-      <div id="slide3" class="tiktok-slide">
-        <div class="slide-bg"></div>
-        <div class="slide-header">@username</div>
-        <div class="slide-content centered">
-          <div class="s-label">Просмотрено</div>
-          <div class="s-big-val color-purple" id="sVideos">0</div>
-          <div class="s-sub">видеороликов</div>
-          <div
-            class="s-comment"
-            id="sVidComment"
-            style="margin-top: 40px; color: #fff"
-          >
-            ...
-          </div>
-        </div>
-        <div class="slide-footer">
-          <div class="s-footer-pill">
-            <span>tiktok.</span
-            ><span style="color: var(--color-tiktok-cyan)">viktoor.ru</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- СЛАЙД 4: ВАЙБ -->
-      <div id="slide4" class="tiktok-slide">
-        <div class="slide-bg"></div>
-        <div class="slide-header">@username</div>
-        <div class="slide-content centered" style="padding: 0 60px">
-          <div class="s-label">Мой статус</div>
-          <div class="s-persona color-cyan" id="sPersona">...</div>
-          <div class="s-desc" id="sDesc">...</div>
-        </div>
-        <div class="slide-footer">
-          <div class="s-footer-pill">
-            <span>tiktok.</span
-            ><span style="color: var(--color-tiktok-cyan)">viktoor.ru</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- СЛАЙД 5: ЛАЙКИ (Новый) -->
-      <div id="slide5" class="tiktok-slide">
-        <div class="slide-bg"></div>
-        <div class="slide-header">@username</div>
-        <div class="slide-content centered">
-          <div class="s-label">Щедрость</div>
-          <div class="s-big-val color-cyan" id="sLikes">0</div>
-          <div class="s-sub">лайков поставлено</div>
-          <div
-            class="s-comment"
-            id="sLikeComment"
-            style="margin-top: 40px; color: #fff"
-          >
-            ...
-          </div>
-        </div>
-        <div class="slide-footer">
-          <div class="s-footer-pill">
-            <span>tiktok.</span
-            ><span style="color: var(--color-tiktok-cyan)">viktoor.ru</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- СЛАЙД 6: ФИНАЛ -->
-      <div id="slide6" class="tiktok-slide">
-        <!-- Темный фон без ярких пятен по центру -->
-        <div
-          class="slide-bg"
-          style="
-            background: radial-gradient(circle at 50% 50%, #111 0%, #000 100%);
-          "
-        ></div>
-        <div class="slide-header">@username</div>
-
-        <div class="slide-content centered">
-          <div class="s-label" style="margin-bottom: 60px">
-            Узнай своё время
-          </div>
-
-          <!-- Ссылка в рамке -->
-          <div class="s-link-box">
-            <span style="color: #fff">tiktok.</span
-            ><span style="color: var(--color-tiktok-cyan)">viktoor.ru</span>
-          </div>
-
-          <div class="s-sub" style="margin-top: 80px; opacity: 0.6">
-            Бесплатно. Безопасно.
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Модальные окна для загрузки файла -->
-    <div class="modal" id="uploadModal">
-      <div class="modal-content">
-        <h2>Загрузка данных</h2>
-
-        <!-- Блок выбора года -->
-        <div
-          class="year-select-container"
-          style="
-            margin-bottom: 20px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            gap: 15px;
-          "
-        >
-          <label
-            for="yearSelect"
-            style="
-              color: var(--text-secondary);
-              font-weight: 600;
-              font-size: 1.1rem;
-            "
-            >Анализ за:</label
-          >
-          <select
-            id="yearSelect"
-            style="
-              padding: 10px 15px;
-              font-size: 1.1rem;
-              border-radius: 12px;
-              background-color: var(--bg-element);
-              color: white;
-              border: 1px solid var(--border-color);
-              cursor: pointer;
-              outline: none;
-            "
-          ></select>
-        </div>
-
-        <!-- Сразу зона загрузки (на самом верху!) -->
-        <label for="zipFileInput" class="upload-area" id="uploadArea">
-          <div class="upload-icon"><i class="fas fa-cloud-upload-alt"></i></div>
-          <span id="uploadText"
-            >Нажмите для выбора файла<br />(.zip или .json)</span
-          >
-          <input
-            type="file"
-            id="zipFileInput"
-            accept=".zip,application/zip, .json,application/json"
-            style="display: none"
-          />
-        </label>
-
-        <!-- Свернутая инструкция (кому надо - откроет) -->
-        <details class="instruction-spoiler">
-          <summary>
-            Нет файла? Как скачать данные <i class="fas fa-chevron-down"></i>
-          </summary>
-          <div class="spoiler-content">
-            <ol>
-              <li>Откройте <strong>TikTok</strong> в приложении.</li>
-              <li>Меню (☰) → Настройки и конфиденциальность.</li>
-              <li>Аккаунт → <strong>Скачать данные</strong>.</li>
-              <li>
-                Выберите формат <strong>JSON</strong>. В разделах данных отметьте
-                <strong>Вашу активность</strong>, <strong>Лайки и Избранное</strong>
-                и <strong>Комментарии</strong>. Для никнейма добавьте
-                <strong>Профиль и настройки</strong>, для статистики эфиров —
-                <strong>Трансляции в TikTok</strong>. Личные сообщения и кошелёк не нужны.
-              </li>
-              <li>Нажмите <strong>Запросить данные</strong>. На сайте TikTok этот экран находится в разделе «Конфиденциальность».</li>
-              <li>Ждать придется 1-3 дня. TikTok пришлет уведомление.</li>
-            </ol>
-            <a
-              href="https://www.tiktok.com/setting/download-your-data"
-              target="_blank"
-              class="modal-button secondary-button"
-              style="display: block; margin-top: 10px; text-decoration: none"
-              >Перейти в TikTok</a
-            >
-          </div>
-        </details>
-
-        <div id="uploadStatus"></div>
-      </div>
-    </div>
-    <div class="modal" id="slidesModal">
-      <div class="modal-content" style="max-width: 800px">
-        <h2>Ваши слайды готовы</h2>
-        <p>Сохраните их в галерею (долгое нажатие), чтобы выложить в TikTok.</p>
-
-        <!-- Контейнер для картинок -->
-        <div
-          id="generatedSlidesGrid"
-          style="
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
-            margin: 20px 0;
-          "
-        >
-          <!-- Сюда JS вставит <img> -->
-        </div>
-
-        <button
-          class="modal-button"
-          onclick="
-            document.getElementById('slidesModal').style.display = 'none'
-          "
-        >
-          Закрыть
-        </button>
-        <button class="modal-button secondary-button" id="downloadZipBtn">
-          Скачать всё архивом (ZIP)
-        </button>
-        <div style="text-align: center; margin-top: 20px">
-          <p style="font-size: 0.9rem; color: #888">
-            Сервис бесплатный.
-            <a
-              href="https://pay.cloudtips.ru/p/fdadfe9d"
-              target="_blank"
-              style="color: var(--color-tiktok-cyan)"
-              >Купить автору кофе ☕</a
-            >
-          </p>
-        </div>
-      </div>
-    </div>
-    <!-- Yandex.RTB R-A-18304330-3 -->
-    <script>
-      window.yaContextCb.push(() => {
-        Ya.Context.AdvManager.render({
-          blockId: "R-A-18304330-3",
-          type: "floorAd",
-          platform: "touch",
-        });
-      });
-    </script>
+      <section class="guide-section" id="guide"><div class="wrap guide-layout"><div><p class="eyebrow">ТРИ ШАГА ДО ИТОГОВ</p><h2>Файл из TikTok.<br><em>История про тебя.</em></h2><p>Не нужно вводить пароль на нашем сайте. Данные получаешь у TikTok, а мы превращаем их в итоги прямо на твоём устройстве.</p><button class="button dark" id="haveFileButton">Файл уже есть →</button></div><div class="guide-steps"><details open name="download-guide" data-step="1"><summary><span>1</span> Запроси данные</summary><div><p>В приложении: меню ☰ → Настройки и конфиденциальность → Аккаунт → Скачать данные. На сайте TikTok — раздел «Конфиденциальность».</p><p>Выбери <b>JSON</b>, «Ваша активность», «Лайки и Избранное», «Комментарии». Для никнейма — «Профиль и настройки», для эфиров — «Трансляции в TikTok».</p><a class="button dark" href="https://www.tiktok.com/setting/download-your-data" target="_blank" rel="noopener">Открыть страницу TikTok ↗</a><p class="small">Для слайда про собеседника можно добавить «Личные сообщения». Кошелёк и покупки не нужны.</p></div></details><details name="download-guide" data-step="2"><summary><span>2</span> Дождись и скачай архив</summary><div><p>Подготовка может занять время. Вернись на вкладку «Скачать данные» в TikTok и сохрани ZIP. Распаковывать его не нужно.</p><p>Мы запомним текущий шаг инструкции на этом устройстве, чтобы было проще продолжить.</p></div></details><details name="download-guide" data-step="3"><summary><span>3</span> Загрузи и посмотри итоги</summary><div><p>Выбери год и добавь ZIP или JSON. Можно выбрать несколько архивов одного аккаунта: совпадающие записи объединим.</p><button class="button primary" id="guideUploadButton">Создать мои итоги ↗</button></div></details></div></div></section>
+      <section class="wrap search-description"><h2>Статистика TikTok на tiktok.viktoor.ru</h2><p>tiktok.viktoor.ru (TikTok Viktoor) — бесплатный сервис, где можно посмотреть свою статистику TikTok, узнать количество просмотренных видео, время в ленте, историю лайков и итоги активности за год.</p><p>Анализатор открывает выгрузку TikTok в формате JSON или ZIP прямо в браузере. Пароль от аккаунта не нужен. Можно объединить несколько архивов, посмотреть графики и сохранить персональные карточки.</p></section>
+      <section class="wrap home-blog" id="articles"><div class="blog-heading"><div><p class="eyebrow">БЛОГ О СТАТИСТИКЕ TIKTOK</p><h2>Разобраться в своей ленте.</h2></div><a href="articles/">Все статьи ↗</a></div><div class="home-article-grid"><a class="home-article" href="articles/how-to-see-stats.html"><span class="eyebrow">01 / СТАТИСТИКА</span><h3>Как посмотреть статистику TikTok</h3><p>Чем личная история просмотров отличается от аналитики автора и какие данные есть в архиве.</p><span class="article-read">Читать статью ↗</span></a><a class="home-article" href="articles/tiktok-screen-time.html"><span class="eyebrow">02 / ВРЕМЯ</span><h3>Сколько времени ушло на TikTok</h3><p>Как посмотреть экранное время и почему оно отличается от расчёта по истории видео.</p><span class="article-read">Читать статью ↗</span></a><a class="home-article" href="articles/how-to-open-tiktok-json.html"><span class="eyebrow">03 / ФАЙЛ ДАННЫХ</span><h3>Чем открыть JSON из TikTok</h3><p>Что находится в выгрузке, как выбрать формат и загрузить ZIP без распаковки.</p><span class="article-read">Читать статью ↗</span></a><a class="home-article" href="articles/tiktok-wrapped-2026.html"><span class="eyebrow">04 / ИТОГИ 2026</span><h3>Итоги TikTok за 2026 год</h3><p>Как получить годовой отчёт, запустить сторис и сохранить карточки для друзей.</p><span class="article-read">Читать статью ↗</span></a></div></section>
+      <section class="wrap result-examples"><div class="examples-heading"><p class="eyebrow">ПРИМЕРЫ РЕЗУЛЬТАТОВ · ВЫМЫШЛЕННЫЕ ДАННЫЕ</p><h2>Узнаешь о себе<br>чуть больше.</h2><p>Твой архив превратится в историю: с рекордами, привычками и поводом написать друзьям.</p></div><div class="examples-grid"><article><div class="example-art example-record"><span>ТВОЙ РЕКОРДНЫЙ ЗАХОД</span><strong>1 ч 38 мин</strong><small>Зашёл на минутку. Классика.</small></div><h3>Когда было особенно интересно</h3><p>Найдём самый длинный заход, активные дни и твою серию без перерывов.</p></article><article><div class="example-art example-rhythm"><span>ТВОЙ РИТМ</span><strong>Кажется, ты сова.</strong><div class="example-bars" aria-hidden="true"><i style="--h:24%"></i><i style="--h:15%"></i><i style="--h:32%"></i><i style="--h:48%"></i><i style="--h:75%"></i><i style="--h:100%"></i><i style="--h:85%"></i></div><small>Всё интересное — после полуночи.</small></div><h3>У каждого своя лента времени</h3><p>Покажем любимые часы, дни недели и ночные просмотры.</p></article><article><div class="example-art example-interests"><span>ЧТО ТЕБЯ ИНТЕРЕСОВАЛО</span><div class="example-queries"><b>капибары</b><b>рецепт сырников</b><b>куда поехать зимой</b></div><small>История поисков — отдельный сюжет.</small></div><h3>Есть что вспомнить и показать</h3><p>Соберём поиски, лайки и комментарии. Перед сохранением можно скрыть личное.</p></article></div><div class="examples-action"><button class="button dark" id="previewDemoButton">Посмотреть пример итогов</button><p>Посмотри отчёт и сторис без загрузки файла.</p></div></section>
+      <section class="wrap faq"><p class="eyebrow">ВОПРОСЫ И ОТВЕТЫ</p><h2>Всё про твои итоги TikTok</h2><details><summary>Как сделать итоги года в TikTok за 2026?</summary><p>Запроси данные в формате JSON, скачай ZIP и загрузи его на этой странице. Выбери 2026 год: откроется отчёт с цифрами и заметной кнопкой запуска сторис. После просмотра можно вернуться к отчёту и сохранить карточки.</p></details><details><summary>Это официальный сервис TikTok?</summary><p>Нет. TikTok Viktoor — независимый сервис для анализа твоей выгрузки. Он не связан с TikTok или ByteDance и не требует входа в аккаунт.</p></details><details><summary>Как запросить файл и какие разделы выбрать?</summary><p>В TikTok открой настройки → «Скачать данные» и выбери JSON. Нужны «Ваша активность», «Лайки и Избранное» и «Комментарии». «Профиль и настройки» добавляет ник, «Личные сообщения» — статистику собеседников. Подробная инструкция находится выше.</p></details><details><summary>Сколько ждать и какой файл загружать?</summary><p>Дождись готовности на вкладке «Скачать данные» в TikTok. Подготовка может занять время. Сохрани исходный ZIP или JSON из него; распаковывать ZIP для нашего сервиса не обязательно. TXT не поддерживается.</p></details><details><summary>Почему JSON, а не TXT?</summary><p>JSON сохраняет структуру разделов и событий, которую читает анализатор. TXT удобен для чтения человеком, но наш сервис его не разбирает. Переименование TXT в JSON не меняет формат: нужно запросить новую выгрузку.</p></details><details><summary>Куда попадёт мой файл?</summary><p>Содержимое читается в твоём браузере и не отправляется на наш сервер. На сайте работают счётчик посещений и рекламные библиотеки, но содержимое архива им не передаётся. Для анализа не нужен пароль.</p></details><details><summary>Можно ли публиковать сам архив?</summary><p>Лучше делиться готовыми карточками. В архиве могут быть личные сообщения, поисковые запросы и сведения об аккаунте. Перед сохранением карточек можно скрыть ник и убрать отдельные поисковые запросы.</p></details><details><summary>Почему просмотры есть не за весь год?</summary><p>TikTok может выдавать ограниченный период истории. Чтобы показать годовые итоги, сервис дополняет отсутствующие дни средней активностью соответствующих дней недели. При небольшом объёме истории оценка не применяется. Подробности доступны в блоке «Как считаются итоги?» отчёта.</p></details><details><summary>Можно объединить несколько выгрузок?</summary><p>Да, выбери ZIP или JSON одного аккаунта одновременно. Повторяющиеся события будут учтены один раз, а история из старого архива дополнит новый. Файлы разных аккаунтов объединять нельзя.</p></details><details><summary>Что считается просмотром и заходом?</summary><p>Просмотр — отдельная запись истории видео. Заход объединяет соседние просмотры, между которыми прошло не более 30 минут. Это правило анализа событий, а не запись фактического открытия приложения.</p></details><details><summary>Откуда берётся время просмотра?</summary><p>В проверенных файлах нет длительности каждого просмотра. Для общего времени используется допущение 15 секунд на видео. Рекордный заход определяется по времени первого и последнего события. Системное экранное время телефона считается иначе.</p></details><details><summary>Это бесплатно и работает на телефоне?</summary><p>Да. Загрузить файл, посмотреть сторис и сохранить изображения можно бесплатно в браузере телефона или компьютера. Для больших архивов удобнее компьютер. Установка приложения не нужна.</p></details><details><summary>Как управлять сторис и поделиться итогами?</summary><p>Короткий тап переключает слайд, долгое удержание ставит показ на паузу. На компьютере пауза включается пробелом. Кнопка «Поделиться» открывает картинку для сохранения; общая карточка доступна также в отчёте.</p></details><details><summary>Почему в отчёте нет лайков или комментариев?</summary><p>Выгрузка могла не включать нужный раздел, либо в выбранном году нет таких событий. Проверь выбранные категории данных и год. Пустые разделы не превращаются в выдуманную статистику.</p></details><details><summary>Будут ли итоги Instagram Reels?</summary><p>Пока поддерживается TikTok. Instagram планируем добавить отдельно после проверки его формата данных.</p></details></section>
+      <footer class="site-footer wrap"><a class="brand" href="/">tiktok.viktoor.ru</a><p>Неофициальный сервис. Не связан с TikTok или ByteDance.</p><div><a href="articles/">Блог и инструкции</a><a href="https://github.com/viktormalyuchenko/tiktok-stats-analyzer">Открытый код ↗</a><a href="https://pay.cloudtips.ru/p/fdadfe9d">Купить автору кофе ♡</a></div><small>© 2026 · Сделано для твоих «ещё пяти минут».</small></footer>
+    </main>
+    <main id="mainResults" class="wrap results" hidden></main>
+    <dialog id="uploadModal" class="upload-dialog"><form method="dialog"><button class="dialog-close" aria-label="Закрыть загрузку">×</button></form><p class="eyebrow">ТВОЯ ИСТОРИЯ НАЧИНАЕТСЯ ЗДЕСЬ</p><h2>Добавь файл<br>из TikTok</h2><p>ZIP или JSON. Можно несколько архивов одного аккаунта.</p><label class="year-field" for="yearSelect">Год итогов <select id="yearSelect"></select></label><label class="upload-area" id="uploadArea" for="zipFileInput"><span>↥</span><b id="uploadText">Выбрать файлы</b><small>или перетащи их сюда · ZIP / JSON</small><input type="file" id="zipFileInput" accept=".json,.zip" multiple></label><p id="uploadStatus" role="status" aria-live="polite"></p><button class="text-button" id="uploadGuideButton">Нет файла? Покажем, как получить</button><p class="privacy-line">◈ Обработка только на твоём устройстве</p></dialog>
+    <dialog id="storyDialog" class="story-dialog" aria-label="История твоего года"><div id="storyProgress" class="story-progress"></div><div class="story-controls"><button id="pauseStory" aria-label="Поставить на паузу">Ⅱ Пауза</button><span id="storyCounter"></span><button id="closeStory" aria-label="Закрыть историю">×</button></div><div id="storyStage" class="story-stage"></div><div class="story-navigation"><button id="prevStory" aria-label="Предыдущий слайд">←</button><button id="saveStory">Поделиться</button><button id="nextStory" aria-label="Следующий слайд">→</button></div><p id="storyStatus" role="status"></p></dialog>
+    <dialog id="exportDialog" class="export-dialog"><form method="dialog"><button class="dialog-close" aria-label="Закрыть сохранение">×</button></form><p class="eyebrow">ЭТО СТОИТ ПОКАЗАТЬ</p><h2>Твои слайды</h2><p>Оставь лучшие. Ник и поисковые запросы можно скрыть.</p><div class="export-options"><label><input type="checkbox" id="hideName"> Скрыть ник</label><label>Формат <select id="exportFormat"><option value="story">Сторис · 9:16</option><option value="post">Пост · 4:5</option></select></label><button class="text-button" id="toggleAllSlides">Выбрать все</button></div><details id="searchPrivacy"><summary>Убрать отдельные поисковые запросы</summary><div id="searchChoices"></div></details><div id="slideChoices" class="slide-choices"></div><button class="button primary export-download" id="downloadSelected">↓ Скачать выбранные слайды ZIP</button><p id="exportStatus" role="status" aria-live="polite"></p><p class="export-support">Понравились итоги? <a href="https://pay.cloudtips.ru/p/fdadfe9d" target="_blank" rel="noopener">Поддержать проект ♡</a></p></dialog>
+    <dialog id="shareDialog" class="share-dialog" aria-label="Поделиться слайдом"><div class="share-panel"><div class="share-heading"><p>Сохрани картинку или отправь друзьям</p><form method="dialog"><button aria-label="Закрыть предпросмотр">×</button></form></div><div id="sharePreview" class="share-preview"></div><p id="shareStatus" role="status" aria-live="polite"></p><div class="share-actions"><button class="button primary" id="saveSharedImage" disabled>Сохранить картинку</button><button class="button light" id="nativeShareImage" hidden>Отправить</button><button class="button light" id="copySiteLink">Ссылка на сервис</button></div><p class="share-hint">На компьютере картинку можно сохранить правой кнопкой мыши. На телефоне — удержанием.</p></div></dialog>
+    <div id="exportStage" aria-hidden="true"></div>
   </body>
 </html>
