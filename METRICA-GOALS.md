@@ -61,3 +61,11 @@ open_provider означает переход на сайт провайдера
 ## Переход в Instagram
 
 `open_instagram` — клик по заметному блоку итогов Instagram. Параметр source: home или report. Ссылки содержат utm_source=tiktok, utm_medium=cross_promo, utm_campaign=wrapped_2026. Личные данные не передаются.
+
+## Инструкция для телефона и компьютера
+
+guide_device — переключил инструкцию; параметр device: phone/desktop.
+data_request_marked — нажал «Запросил, жду файл»; это отметка пользователя, не подтверждение запроса TikTok.
+data_download_marked — нажал «ZIP скачан — дальше»; это отметка пользователя, не подтверждение скачивания.
+request_tiktok_data — переход на веб-страницу запроса из компьютерной инструкции.
+

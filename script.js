@@ -53,7 +53,7 @@ async function handleFiles(files) {
     setUploadStatus('Собираем твою историю…'); await new Promise((resolve) => requestAnimationFrame(resolve));
     const merged = DataProviders.merge(exports);
     const report = merged.provider.analyze(merged.data, Number($('yearSelect').value), Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
-    report.fileCount = exports.length; showReport(report, false); goal('analysis_success');
+    report.fileCount = exports.length; showReport(report, false); goal('analysis_success'); try { localStorage.removeItem('tiktok-file-requested'); } catch {} $('fileWaitBanner').hidden = true;
     if (exports.length > 1) goal('merge_archives'); $('uploadModal').close();
   } catch (error) {
     setUploadStatus(error instanceof SyntaxError ? 'Не получилось прочитать JSON. Выбери исходный файл из выгрузки TikTok.' : error.message, true); goal('analysis_error');
@@ -477,7 +477,27 @@ document.addEventListener('DOMContentLoaded', () => {
   $('searchChoices').onchange = (event) => { const item = state.report.details.searches[Number(event.target.dataset.search)]; if (!item) return; if (event.target.checked) state.hiddenSearches.delete(item.text); else state.hiddenSearches.add(item.text); renderExportChoices(); };
   $('toggleAllSlides').onclick = () => { const all = state.slides.every((slide) => state.selected.has(slide.id)); state.selected = new Set(all ? [] : state.slides.map((slide) => slide.id)); renderExportChoices(); };
   $('downloadSelected').onclick = downloadSelected;
-  const steps = [...document.querySelectorAll('.guide-steps details')];
+  const steps = [...document.querySelectorAll('.guide-steps > details')];
+  const guideTabs = [...document.querySelectorAll('[data-guide-device]')];
+  function chooseGuideDevice(device, save = false) {
+    guideTabs.forEach(tab => { const active = tab.dataset.guideDevice === device; tab.setAttribute('aria-selected', String(active)); tab.tabIndex = active ? 0 : -1; });
+    $('guidePhonePanel').hidden = device !== 'phone'; $('guideDesktopPanel').hidden = device !== 'desktop';
+    if (save) { try { localStorage.setItem('guide-device', device); } catch {} goal('guide_device', { device }); }
+  }
+  let guideDevice = window.matchMedia('(max-width: 768px), (pointer: coarse)').matches ? 'phone' : 'desktop';
+  try { const saved = localStorage.getItem('guide-device'); if (saved === 'phone' || saved === 'desktop') guideDevice = saved; } catch {}
+  chooseGuideDevice(guideDevice);
+  guideTabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => chooseGuideDevice(tab.dataset.guideDevice, true));
+    tab.addEventListener('keydown', event => { let next; if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') next = 1-index; else if (event.key === 'Home') next = 0; else if (event.key === 'End') next = 1; else return; event.preventDefault(); chooseGuideDevice(guideTabs[next].dataset.guideDevice, true); guideTabs[next].focus(); });
+  });
+  function openGuideStep(number) { const step = steps.find(item => item.dataset.step === String(number)); if (!step) return; step.open = true; try { localStorage.setItem('guide-step', String(number)); } catch {} step.scrollIntoView({ behavior: 'smooth', block: 'start' }); step.querySelector('summary').focus({ preventScroll: true }); }
+  try { $('fileWaitBanner').hidden = !localStorage.getItem('tiktok-file-requested'); } catch {}
+  $('guideRequestedButton').onclick = () => { try { localStorage.setItem('tiktok-file-requested', String(Date.now())); } catch {} $('fileWaitBanner').hidden = false; goal('data_request_marked', { device: $('guidePhonePanel').hidden ? 'desktop' : 'phone' }); openGuideStep(2); };
+  $('guideDownloadedButton').onclick = () => { goal('data_download_marked'); openGuideStep(3); };
+  $('waitingUploadButton').onclick = () => showUpload('waiting_banner');
+  $('waitingGuideButton').onclick = () => openGuideStep(2);
+  $('waitingResetButton').onclick = () => { try { localStorage.removeItem('tiktok-file-requested'); } catch {} $('fileWaitBanner').hidden = true; openGuideStep(1); };
   try { const saved = localStorage.getItem('guide-step'); if (saved) steps.forEach((step) => { step.open = step.dataset.step === saved; }); } catch {}
   steps.forEach((step) => step.addEventListener('toggle', () => { if (!step.open) return; steps.forEach((other) => { if (other !== step) other.open = false; }); try { localStorage.setItem('guide-step', step.dataset.step); } catch {} }));
 });
