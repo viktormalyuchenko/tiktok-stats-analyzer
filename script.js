@@ -53,7 +53,7 @@ async function handleFiles(files) {
     setUploadStatus('Собираем твою историю…'); await new Promise((resolve) => requestAnimationFrame(resolve));
     const merged = DataProviders.merge(exports);
     const report = merged.provider.analyze(merged.data, Number($('yearSelect').value), Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
-    report.fileCount = exports.length; showReport(report, false); goal('analysis_success'); try { localStorage.removeItem('tiktok-file-requested'); } catch {} $('fileWaitBanner').hidden = true;
+    report.fileCount = exports.length; showReport(report, false); goal('analysis_success');
     if (exports.length > 1) goal('merge_archives'); $('uploadModal').close();
   } catch (error) {
     setUploadStatus(error instanceof SyntaxError ? 'Не получилось прочитать JSON. Выбери исходный файл из выгрузки TikTok.' : error.message, true); goal('analysis_error');
@@ -495,12 +495,8 @@ document.addEventListener('DOMContentLoaded', () => {
     tab.addEventListener('keydown', event => { let next; if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') next = 1-index; else if (event.key === 'Home') next = 0; else if (event.key === 'End') next = 1; else return; event.preventDefault(); chooseGuideDevice(guideTabs[next].dataset.guideDevice, true); guideTabs[next].focus(); });
   });
   function openGuideStep(number) { const step = steps.find(item => item.dataset.step === String(number)); if (!step) return; step.open = true; try { localStorage.setItem('guide-step', String(number)); } catch {} if (!$('guideDialog').open) $('guideDialog').showModal(); $('guideDialog').scrollTop = 0; step.querySelector('summary').focus({ preventScroll: true }); }
-  try { $('fileWaitBanner').hidden = !localStorage.getItem('tiktok-file-requested'); } catch {}
-  $('guideRequestedButton').onclick = () => { try { localStorage.setItem('tiktok-file-requested', String(Date.now())); } catch {} $('fileWaitBanner').hidden = false; goal('data_request_marked', { device: $('guidePhonePanel').hidden ? 'desktop' : 'phone' }); openGuideStep(3); };
+  $('guideRequestedButton').onclick = () => { goal('data_request_marked', { device: $('guidePhonePanel').hidden ? 'desktop' : 'phone' }); openGuideStep(3); };
   $('guideDownloadedButton').onclick = () => { goal('data_download_marked'); showUpload('guide_downloaded'); };
-  $('waitingUploadButton').onclick = () => showUpload('waiting_banner');
-  $('waitingGuideButton').onclick = () => openGuideStep(3);
-  $('waitingResetButton').onclick = () => { try { localStorage.removeItem('tiktok-file-requested'); } catch {} $('fileWaitBanner').hidden = true; openGuideStep(1); };
   try { const saved = localStorage.getItem('guide-step'); if (saved) steps.forEach((step) => { step.open = step.dataset.step === saved; }); } catch {}
   steps.forEach((step) => step.addEventListener('toggle', () => { if (!step.open) return; steps.forEach((other) => { if (other !== step) other.open = false; }); try { localStorage.setItem('guide-step', step.dataset.step); } catch {} }));
 });
