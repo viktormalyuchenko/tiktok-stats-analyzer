@@ -29,8 +29,8 @@ function loadLibrary(name, url) {
   return libs.get(name);
 }
 function setUploadStatus(text, error = false) { $('uploadStatus').textContent = text; $('uploadStatus').classList.toggle('error', error); }
-function showUpload(source = 'report') { if (state.busy || state.exportBusy || $('uploadModal').open) return; goal('open_upload', { source, from_demo: state.demo }); if (state.demo) goal('demo_to_upload', { source }); setUploadStatus(''); $('uploadModal').showModal(); }
-function showGuide() { goal('view_guide'); $('uploadModal').close(); $('mainResults').hidden = true; $('mainContent').hidden = false; $('guide').scrollIntoView({ behavior: 'smooth' }); }
+function showUpload(source = 'report') { if (state.busy || state.exportBusy || $('uploadModal').open) return; goal('open_upload', { source, from_demo: state.demo }); if (state.demo) goal('demo_to_upload', { source }); setUploadStatus(''); $('guideDialog').close(); $('uploadModal').showModal(); }
+function showGuide() { goal('view_guide'); $('uploadModal').close(); if (!$('guideDialog').open) $('guideDialog').showModal(); }
 function refreshSlides() { state.slides = ReportView.build(state.report, { hideName: state.hideName, hiddenSearches: state.hiddenSearches }); }
 async function readExport(file) {
   if (file.size > 250 * 1024 * 1024) throw new Error('Архив больше 250 МБ. Выбери JSON с данными без медиафайлов.');
@@ -424,7 +424,7 @@ document.addEventListener('DOMContentLoaded', () => {
   ['startButton', 'haveFileButton', 'guideUploadButton'].forEach((id) => $(id).onclick = () => showUpload(id));
   document.querySelectorAll('a[href="https://www.tiktok.com/setting/download-your-data"]').forEach((link) => link.addEventListener('click', () => goal('request_tiktok_data')));
   $('previewDemoButton').onclick = demoReport;
-  $('guideButton').onclick = showGuide; $('uploadGuideButton').onclick = showGuide; $('demoButton').onclick = demoReport;
+  $('guideLaunchButton').onclick = showGuide; $('guideButton').onclick = showGuide; $('uploadGuideButton').onclick = showGuide; $('demoButton').onclick = demoReport;
   $('navGuide').onclick = (event) => { event.preventDefault(); showGuide(); };
   $('zipFileInput').onchange = (event) => handleFiles(event.target.files);
   $('uploadArea').ondragover = (event) => { event.preventDefault(); $('uploadArea').classList.add('dragover'); };
@@ -477,6 +477,9 @@ document.addEventListener('DOMContentLoaded', () => {
   $('searchChoices').onchange = (event) => { const item = state.report.details.searches[Number(event.target.dataset.search)]; if (!item) return; if (event.target.checked) state.hiddenSearches.delete(item.text); else state.hiddenSearches.add(item.text); renderExportChoices(); };
   $('toggleAllSlides').onclick = () => { const all = state.slides.every((slide) => state.selected.has(slide.id)); state.selected = new Set(all ? [] : state.slides.map((slide) => slide.id)); renderExportChoices(); };
   $('downloadSelected').onclick = downloadSelected;
+  $('guideScreenButton').onclick = () => openGuideStep(2);
+  $('guideNotReadyButton').onclick = () => { $('guideWaitingNote').hidden = false; };
+  $('guideWaitingDemo').onclick = () => { $('guideDialog').close(); demoReport(); };
   const steps = [...document.querySelectorAll('.guide-steps > details')];
   const guideTabs = [...document.querySelectorAll('[data-guide-device]')];
   function chooseGuideDevice(device, save = false) {
@@ -491,12 +494,12 @@ document.addEventListener('DOMContentLoaded', () => {
     tab.addEventListener('click', () => chooseGuideDevice(tab.dataset.guideDevice, true));
     tab.addEventListener('keydown', event => { let next; if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') next = 1-index; else if (event.key === 'Home') next = 0; else if (event.key === 'End') next = 1; else return; event.preventDefault(); chooseGuideDevice(guideTabs[next].dataset.guideDevice, true); guideTabs[next].focus(); });
   });
-  function openGuideStep(number) { const step = steps.find(item => item.dataset.step === String(number)); if (!step) return; step.open = true; try { localStorage.setItem('guide-step', String(number)); } catch {} step.scrollIntoView({ behavior: 'smooth', block: 'start' }); step.querySelector('summary').focus({ preventScroll: true }); }
+  function openGuideStep(number) { const step = steps.find(item => item.dataset.step === String(number)); if (!step) return; step.open = true; try { localStorage.setItem('guide-step', String(number)); } catch {} if (!$('guideDialog').open) $('guideDialog').showModal(); $('guideDialog').scrollTop = 0; step.querySelector('summary').focus({ preventScroll: true }); }
   try { $('fileWaitBanner').hidden = !localStorage.getItem('tiktok-file-requested'); } catch {}
-  $('guideRequestedButton').onclick = () => { try { localStorage.setItem('tiktok-file-requested', String(Date.now())); } catch {} $('fileWaitBanner').hidden = false; goal('data_request_marked', { device: $('guidePhonePanel').hidden ? 'desktop' : 'phone' }); openGuideStep(2); };
-  $('guideDownloadedButton').onclick = () => { goal('data_download_marked'); openGuideStep(3); };
+  $('guideRequestedButton').onclick = () => { try { localStorage.setItem('tiktok-file-requested', String(Date.now())); } catch {} $('fileWaitBanner').hidden = false; goal('data_request_marked', { device: $('guidePhonePanel').hidden ? 'desktop' : 'phone' }); openGuideStep(3); };
+  $('guideDownloadedButton').onclick = () => { goal('data_download_marked'); showUpload('guide_downloaded'); };
   $('waitingUploadButton').onclick = () => showUpload('waiting_banner');
-  $('waitingGuideButton').onclick = () => openGuideStep(2);
+  $('waitingGuideButton').onclick = () => openGuideStep(3);
   $('waitingResetButton').onclick = () => { try { localStorage.removeItem('tiktok-file-requested'); } catch {} $('fileWaitBanner').hidden = true; openGuideStep(1); };
   try { const saved = localStorage.getItem('guide-step'); if (saved) steps.forEach((step) => { step.open = step.dataset.step === saved; }); } catch {}
   steps.forEach((step) => step.addEventListener('toggle', () => { if (!step.open) return; steps.forEach((other) => { if (other !== step) other.open = false; }); try { localStorage.setItem('guide-step', step.dataset.step); } catch {} }));
