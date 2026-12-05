@@ -41,6 +41,12 @@ assert.throws(() => providers.merge([otherAccount('one'), otherAccount('two')]),
 assert.throws(() => providers.merge([{}]), /Формат не распознан/);
 assert.ok(!view.card({ id: 'test', theme: 'lime', name: '<script>', value: '<img src=x onerror=1>', year: 2026 }).includes('<img'));
 assert.ok(!view.build(gapReport).some((slide) => slide.id === 'comments' || slide.id === 'search' || slide.id === 'likes'));
+// Shared images remain standalone without leaking hidden animated background text.
+const sharedModel = view.build(gapReport).find(slide => slide.id === 'views');
+assert.match(view.shareCard(sharedModel), /Прогноз на 2024/);
+assert.match(view.shareCard(sharedModel), /tiktok\.viktoor\.ru/);
+const hostileShare = view.shareCard({ id: 'bestie', theme: 'peach', name: '<script>', value: '<img src=x>', year: 2026, background: { type: 'ticker', items: ['PRIVATE_BACKGROUND'] } });
+assert.ok(!hostileShare.includes('<script>') && !hostileShare.includes('<img') && !hostileShare.includes('PRIVATE_BACKGROUND'));
 const searchOnly = providers.merge([{ 'Your Activity': { Searches: { SearchList: [{ Date: '2024-01-01 12:00:00 UTC', SearchTerm: 'котики' }] } } }]);
 assert.equal(searchOnly.provider.analyze(searchOnly.data, 2024, 'UTC').details.searchCount, 1);
 const crossFormat = providers.merge([dataFor([{ Date: '2024-01-01 12:00:00', Link: 'same' }]), dataFor([{ Date: '2024-01-01 12:00:00 UTC', Link: 'same' }])]);

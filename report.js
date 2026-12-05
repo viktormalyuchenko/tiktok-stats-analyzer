@@ -63,7 +63,8 @@ const ReportView = (() => {
       comments: { type: 'ticker', items: d.comments.slice(0, 16).map((item) => item.text) },
       search: { type: 'ticker', items: d.searches.filter((item) => !(options.hiddenSearches || new Set()).has(item.text)).slice(0, 20).map((item) => item.text) },
     };
-    return slides.map((slide) => ({ ...slide, background: backgrounds[slide.id], counter: counters[slide.id], name: options.hideName ? '' : name, year, platformName: report.platformName }));
+    const shareContext = { views: w.estimation.multiplier > 1 ? `Прогноз на ${year} по ${w.estimation.days} дням истории` : `Видео из выгрузки за ${year} год`, time: 'Оценка: 15 секунд на видео; не экранное время', session: 'Заход по истории просмотров; длительность приблизительная', night: 'По времени просмотров в выгрузке', week: 'Распределение просмотров из выгрузки', month: 'Просмотры по месяцам в доступной истории', type: 'Развлекательный тип по твоей активности', summary: w.estimation.multiplier > 1 ? 'Просмотры — прогноз по доступной истории; часы — оценка' : 'По выгрузке TikTok · часы рассчитаны приблизительно' };
+    return slides.map((slide) => ({ ...slide, shareContext: shareContext[slide.id] || `По данным твоей выгрузки TikTok за ${year} год`, background: backgrounds[slide.id], counter: counters[slide.id], name: options.hideName ? '' : name, year, platformName: report.platformName }));
   }
   function backdrop(background) {
     if (!background?.items?.length) return '';
@@ -91,5 +92,18 @@ const ReportView = (() => {
       </div><div class="card-bottom"><div class="story-joke"><span class="joke-avatar" aria-hidden="true">✦</span><small>TIKTOK VIKTOOR ГОВОРИТ</small><p>${escape(slide.joke)}</p></div><footer><span>ТВОИ ИТОГИ TIKTOK</span><b>tiktok.viktoor.ru ↗</b></footer></div>
     </article>`;
   }
-  return { build, card, escape, number, minutes };
+  function shareCard(slide) {
+    const titles = { hello: `Мой ${slide.year} в TikTok`, views: `Сколько видео я посмотрел в TikTok`, time: `Сколько времени у меня ушло на TikTok`, session: 'Мой рекордный заход в TikTok', night: 'Мой самый поздний скролл в TikTok', week: 'Мой любимый день для TikTok', month: 'Мой самый активный месяц в TikTok', day: 'Мой рекорд видео за один день', likes: `Мои лайки в TikTok за ${slide.year}`, comments: `Мои комментарии в TikTok за ${slide.year}`, search: `Что я искал в TikTok в ${slide.year}`, bestie: 'Мой напарник по переписке в TikTok', extras: `Что я сохранил и отправил в TikTok`, type: 'Мой тип в TikTok', summary: `Мои итоги TikTok · ${slide.year}` };
+    const labels = { views: 'видео · оценка по моей истории', time: 'в ленте · приблизительный расчёт', week: 'чаще всего смотрел видео в этот день', type: slide.label, summary: 'Мой год в ленте' };
+    const shared = { ...slide, title: titles[slide.id] || slide.title, label: labels[slide.id] || slide.label, background: null };
+    if (slide.id === 'summary') shared.tiles = slide.tiles?.map(tile => ({ ...tile, label: tile.label === 'часов' ? 'часов · оценка' : tile.label }));
+    if (slide.id === 'search') { shared.value = slide.label; shared.label = 'Мои частые поисковые запросы'; shared.list = slide.list?.slice(0, 3); }
+    let html = card(shared).replace('class="story-card ', 'class="story-card share-card ');
+    html = html.replace(/<div class="story-decoration"[\s\S]*?<\/div>/, '');
+    html = html.replace(/<header class="card-top">[\s\S]*?<\/header>/, `<header class="card-top"><span>${escape(slide.name || 'Мои итоги TikTok')}</span><b>Итоги ${slide.year}</b></header>`);
+    html = html.replace('<div class="card-bottom">', `<div class="share-context">${escape(slide.shareContext || '')}</div><div class="card-bottom">`);
+    html = html.replace(/<footer>[\s\S]*?<\/footer>/, '<footer class="share-brand"><span>Создай свои итоги TikTok<strong>tiktok.viktoor.ru</strong></span><b aria-hidden="true">↗</b></footer>');
+    return html;
+  }
+  return { build, card, shareCard, escape, number, minutes };
 })();
