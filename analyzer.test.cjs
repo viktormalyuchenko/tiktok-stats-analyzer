@@ -43,7 +43,9 @@ assert.ok(!view.card({ id: 'test', theme: 'lime', name: '<script>', value: '<img
 assert.ok(!view.build(gapReport).some((slide) => slide.id === 'comments' || slide.id === 'search' || slide.id === 'likes'));
 // Shared images remain standalone without leaking hidden animated background text.
 const sharedModel = view.build(gapReport).find(slide => slide.id === 'views');
-assert.match(view.shareCard(sharedModel), /Прогноз на 2024/);
+assert.ok(!view.shareCard(sharedModel).includes('share-context'));
+assert.ok(!sharedModel.chips.some(chip => chip.includes('в истории')));
+assert.ok(!view.build(gapReport).find(slide => slide.id === 'month').bars);
 assert.match(view.shareCard(sharedModel), /tiktok\.viktoor\.ru/);
 const hostileShare = view.shareCard({ id: 'bestie', theme: 'peach', name: '<script>', value: '<img src=x>', year: 2026, background: { type: 'ticker', items: ['PRIVATE_BACKGROUND'] } });
 assert.ok(!hostileShare.includes('<script>') && !hostileShare.includes('<img') && !hostileShare.includes('PRIVATE_BACKGROUND'));
