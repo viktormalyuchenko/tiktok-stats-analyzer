@@ -49,6 +49,75 @@ assert.ok(!view.build(gapReport).find(slide => slide.id === 'month').bars);
 assert.match(view.shareCard(sharedModel), /tiktok\.viktoor\.ru/);
 const hostileShare = view.shareCard({ id: 'bestie', theme: 'peach', name: '<script>', value: '<img src=x>', year: 2026, background: { type: 'ticker', items: ['PRIVATE_BACKGROUND'] } });
 assert.ok(!hostileShare.includes('<script>') && !hostileShare.includes('<img') && !hostileShare.includes('PRIVATE_BACKGROUND'));
+// Secrets use the first view of the longest session and only recognized TikTok IDs.
+const oldestId = String((BigInt(Date.UTC(2020, 0, 1) / 1000) << 32n) + 1n);
+const newerId = String((BigInt(Date.UTC(2023, 0, 1) / 1000) << 32n) + 1n);
+const secretData = dataFor([
+  { Date: '2024-06-01 12:00:00', Link: `https://www.tiktok.com/@tester/video/${newerId}` },
+  { Date: '2024-06-01 12:20:00', Link: `https://www.tiktok.com/@tester/video/${oldestId}` },
+  { Date: '2024-06-02 12:00:00', Link: 'javascript:alert(1)' },
+]);
+const secretMerged = providers.merge([secretData]);
+const secretReport = secretMerged.provider.analyze(secretMerged.data, 2024, 'UTC');
+assert.equal(secretReport.details.secretFacts[0].videoId, newerId);
+assert.equal(secretReport.details.secretFacts.find(fact => fact.id === 'old-video').videoId, oldestId);
+assert.equal(secretReport.details.secretFacts.length, 3);
+assert.ok(secretReport.details.secretFacts.every(fact => !fact.videoId || /^\d+$/.test(fact.videoId)));
+// TikTok exports use the legacy tiktokv.com/share/video path too.
+const legacySecrets = providers.merge([dataFor([
+  { Date: '2024-06-01 12:00:00', Link: `https://www.tiktokv.com/share/video/${oldestId}/` },
+  { Date: '2024-06-01 12:10:00', Link: `https://www.tiktokv.com/share/video/${newerId}/` },
+])]);
+const legacyFacts = legacySecrets.provider.analyze(legacySecrets.data, 2024, 'UTC').details.secretFacts;
+assert.equal(legacyFacts[0].videoId, oldestId);
+assert.ok(legacyFacts[0].videoUrl.startsWith('https://www.tiktokv.com/share/video/'));
+assert.equal(legacyFacts.filter(fact => fact.videoId === oldestId).length, 1);
+// Distinct timestamps count as repeats; duplicate rows do not create a secret.
+const videoIdAt = date => String((BigInt(Date.parse(date) / 1000) << 32n) + 1n);
+const freshId = videoIdAt('2024-06-02T11:59:00Z');
+const repeatedId = videoIdAt('2022-01-01T00:00:00Z');
+const factsFor = data => { const m = providers.merge([data]); return m.provider.analyze(m.data, 2024, 'UTC').details.secretFacts; };
+const extendedFacts = factsFor(dataFor([
+ { Date: '2024-06-01 12:00:00', Link: `https://www.tiktok.com/@tester/video/${newerId}` },
+ { Date: '2024-06-01 12:20:00', Link: `https://www.tiktok.com/@tester/video/${oldestId}` },
+ { Date: '2024-06-02 12:00:00', Link: `https://www.tiktok.com/@tester/video/${freshId}` },
+]));
+assert.equal(extendedFacts.find(f => f.id === 'early-catch').videoId, freshId);
+assert.match(extendedFacts.find(f => f.id === 'early-catch').text, /1 мин/);
+assert.ok(!extendedFacts.some(f => f.id === 'streak'));
+const replayFacts = factsFor(dataFor([
+ { Date: '2024-06-01 12:00:00', Link: `https://www.tiktok.com/@tester/video/${newerId}` },
+ { Date: '2024-06-01 12:20:00', Link: `https://www.tiktok.com/@tester/video/${oldestId}` },
+ { Date: '2024-06-02 12:00:00', Link: `https://www.tiktok.com/@tester/video/${repeatedId}` },
+ { Date: '2024-06-03 12:00:00', Link: `https://www.tiktok.com/@tester/video/${repeatedId}` },
+ { Date: '2024-06-03 12:00:00', Link: `https://www.tiktok.com/@tester/video/${repeatedId}` },
+]));
+assert.match(replayFacts.find(f => f.id === 'rewatched').text, /2 раз/);
+assert.equal(new Set(replayFacts.map(f => f.videoId).filter(Boolean)).size, replayFacts.filter(f => f.videoId).length);
+const nightFacts = factsFor(dataFor([
+ { Date: '2024-06-01 12:00:00', Link: `https://www.tiktok.com/@tester/video/${newerId}` },
+ { Date: '2024-06-01 12:20:00', Link: `https://www.tiktok.com/@tester/video/${oldestId}` },
+ { Date: '2024-06-02 02:00:00', Link: `https://www.tiktok.com/@tester/video/${repeatedId}` },
+]));
+assert.equal(nightFacts.find(f => f.id === 'night-start').videoId, repeatedId);
+const savedData = dataFor([
+ { Date: '2024-06-01 12:00:00', Link: `https://www.tiktok.com/@tester/video/${newerId}` },
+ { Date: '2024-06-01 12:20:00', Link: `https://www.tiktok.com/@tester/video/${oldestId}` },
+ { Date: '2024-06-02 12:00:00', Link: `https://www.tiktok.com/@tester/video/${repeatedId}` },
+]);
+savedData['Likes and Favorites']['Favorite Videos'] = { FavoriteVideoList: [{Date:'2024-06-02 12:01:00', Link:`https://www.tiktokv.com/share/video/${repeatedId}/`}] };
+assert.equal(factsFor(savedData).find(f => f.id === 'watched-saved').videoId, repeatedId);
+const textSecrets = { 'Your Activity': { Searches: { SearchList: [
+ {Date:'2024-06-01 12:00:00', SearchTerm:'котики'}, {Date:'2024-06-02 12:00:00', SearchTerm:'Котики'}
+ ] } }, 'Direct Message': { 'Direct Messages': { ChatHistory: { 'Chat History with buddy:': [
+ {Date:'2024-06-01 12:00:00',From:'buddy'}, {Date:'2024-06-01 12:10:00',From:'buddy'}
+ ] } } } };
+const textFacts = factsFor(textSecrets);
+assert.ok(textFacts.some(f => f.id === 'bestie-day'));
+assert.ok(textFacts.some(f => f.id === 'repeated-search'));
+assert.ok(textFacts.every(f => f.teaser));
+assert.equal(textFacts.length, 3);
+assert.equal(legacyFacts.length, 3);
 const searchOnly = providers.merge([{ 'Your Activity': { Searches: { SearchList: [{ Date: '2024-01-01 12:00:00 UTC', SearchTerm: 'котики' }] } } }]);
 assert.equal(searchOnly.provider.analyze(searchOnly.data, 2024, 'UTC').details.searchCount, 1);
 const crossFormat = providers.merge([dataFor([{ Date: '2024-01-01 12:00:00', Link: 'same' }]), dataFor([{ Date: '2024-01-01 12:00:00 UTC', Link: 'same' }])]);
@@ -72,6 +141,7 @@ for (const file of ['user_data_tiktok.json', 'TikTok_Data_1796065205.zip']) {
   assert.equal(watch.monthlyActivity.reduce((a, b) => a + b, 0), watch.realVideoCount);
   const merged = providers.merge([data, data]);
   const report = merged.provider.analyze(merged.data, selectedYear, 'Asia/Qyzylorda');
+  assert.equal(report.details.secretFacts.length, 3);
   assert.equal(report.stats.watchHistory.slideInfo.realVideoCount, watch.realVideoCount);
   assert.equal(report.stats.likes.slideInfo.likeCount, result.likes.slideInfo.likeCount);
   assert.ok(report.details.longestSession.minutes > 0);

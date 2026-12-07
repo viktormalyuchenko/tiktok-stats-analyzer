@@ -13,7 +13,8 @@ for (const entry of fs.readdirSync(path.join(root, 'images'), { withFileTypes: t
   if (entry.isFile() && /\.(png|jpg|jpeg|webp|ico|svg|webmanifest)$/i.test(entry.name)) allowed.add(`images/${entry.name}`);
 }
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
-http.createServer((req, res) => {
+http.createServer(async (req, res) => {
+  if (await require('./local-video.cjs').handleVideo(req, res, new URL(req.url, 'http://localhost').pathname)) return;
   let name;
   try { name = decodeURIComponent(new URL(req.url, 'http://localhost').pathname).slice(1) || 'index.html'; }
   catch { res.writeHead(400).end(); return; }

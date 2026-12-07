@@ -115,8 +115,56 @@ function reportCharts(report) {
   if (!w.realVideoCount) return '';
   return `<section class="report-charts"><div class="section-topline"><h2>Твой ритм в TikTok</h2></div><div class="activity-chart-grid">${activityChart('По часам', Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}:00`), w.hourlyActivity, 'var(--peach)')}${activityChart('По дням недели', ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'], [1, 2, 3, 4, 5, 6, 0].map((i) => d.weekdayCounts[i]), 'var(--lime)')}</div></section>`;
 }
+let secretsUnlocked = false, secretsStorageKey = '', secretShareReport = null, secretActivityReport = null;
+function secretKey(report, demo) {
+  const raw = JSON.stringify([demo, report.platform, report.year, report.stats.profile.slideInfo.userName, report.stats.watchHistory.slideInfo.realVideoCount, report.stats.watchHistory.slideInfo.dateRange, report.details.secretFacts, report.details.bestie]);
+  let hash = 2166136261; for (let i=0; i<raw.length; i++) hash = Math.imul(hash ^ raw.charCodeAt(i), 16777619);
+  return `tiktok-secrets-v1-${(hash >>> 0).toString(16)}`;
+}
+function renderSecrets() {
+  const panel = $('secretAchievements'); if (!panel) return;
+  const facts = state.report.details.secretFacts || [];
+  panel.hidden = !facts.length; if (!facts.length) return;
+  panel.innerHTML = secretsUnlocked ? `<p class="eyebrow">✦ ОТКРЫТО</p><h2 id="secretsTitle" tabindex="-1">TikTok хранит о тебе ${facts.length} ${facts.length === 1 ? 'секрет' : 'секрета'}.</h2><div class="secret-facts">${facts.map((fact, i) => `<article><span class="secret-number">СЕКРЕТ 0${i+1}</span><h3>${escapeHTML(fact.title)}</h3><p>${escapeHTML(fact.text)}</p>${fact.videoId ? `<div class="secret-video-actions"><button class="button primary" data-secret-video="${escapeHTML(fact.videoId)}">▶ Смотреть здесь</button><a class="button light" href="${escapeHTML(fact.videoUrl)}" target="_blank" rel="noopener noreferrer" data-secret-link>Открыть в TikTok ↗</a></div><div class="secret-player"></div>` : ''}</article>`).join('')}</div>` : `<p class="eyebrow">✦ СКРЫТО В ТВОЕЙ ИСТОРИИ</p><h2 id="secretsTitle">TikTok хранит о тебе ${facts.length} ${facts.length === 1 ? 'секрет' : 'секрета'}.</h2><p>Открой ${facts.length === 1 ? 'секретный факт' : facts.length + ' секретных факта'}: поделись карточкой с другом и возвращайся сюда.</p><div class="secret-locks" aria-label="Все секреты закрыты">${facts.map((fact,i)=>`<div class="secret-locked-card"><span class="secret-lock-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v3"/></svg></span><div><small>СЕКРЕТ 0${i+1}</small><b>${escapeHTML(fact.teaser || 'Что скрывает твоя история?')}</b><span class="secret-redacted" aria-hidden="true"><i></i><i></i></span></div></div>`).join('')}</div><button class="button primary" id="shareToUnlockSecrets">${state.report.details.bestie ? 'Отправить карточку своему бести →' : 'Отправить другу мои итоги →'}</button>${secretActivityReport === state.report ? '<button class="text-button secret-confirm-inline" id="confirmSecretsInline">Уже отправил — открыть все секреты</button>' : ''}<p class="secret-footnote">После отправки нажми «Готово, поделился» — откроются все секреты.</p>`;
+  if ($('confirmSecretsInline')) $('confirmSecretsInline').onclick = unlockSecrets;
+  if (!secretsUnlocked) $('shareToUnlockSecrets').onclick = () => { refreshSlides(); openShare(state.slides.find(slide => slide.id === 'bestie') || state.slides.at(-1), true); reportGoal('secret_share_start'); };
+  panel.querySelectorAll('[data-secret-video]').forEach(button => button.onclick = () => {
+    const player = button.closest('article').querySelector('.secret-player');
+    if (player.firstChild) { player.replaceChildren(); button.textContent = '▶ Смотреть здесь'; return; }
+    const localPlayback = ['localhost', '127.0.0.1'].includes(location.hostname);
+    const frame = document.createElement(localPlayback ? 'video' : 'iframe');
+    if (localPlayback) {
+      frame.controls = true; frame.playsInline = true; frame.autoplay = true;
+      frame.preload = 'metadata'; frame.src = `/api/local-video/${button.dataset.secretVideo}`;
+      frame.setAttribute('aria-label', 'Видео из твоей истории TikTok');
+      frame.addEventListener('error', () => {
+        if (!frame.isConnected) return;
+        player.replaceChildren(); button.textContent = '↻ Попробовать ещё';
+      }, { once: true });
+    } else {
+      frame.src = `https://www.tiktok.com/player/v1/${button.dataset.secretVideo}?embed_from=oembed&autoplay=1&muted=1&controls=1&description=1&music_info=1`;
+      frame.title = 'Видео из твоей истории TikTok';
+      frame.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; gyroscope; picture-in-picture; web-share';
+      frame.referrerPolicy = 'strict-origin-when-cross-origin'; frame.allowFullscreen = true;
+    }
+    player.append(frame); button.textContent = 'Закрыть видео'; reportGoal('secret_video_open');
+  });
+  panel.querySelectorAll('[data-secret-link]').forEach(link => link.onclick = () => reportGoal('secret_tiktok_open'));
+}
+function markSecretShareActivity() {
+  if (secretShareReport !== state.report) return;
+  secretActivityReport = state.report; renderSecrets();
+  $('confirmSecretShare').disabled = false;
+}
+function unlockSecrets() {
+  if (secretActivityReport !== state.report) return;
+  secretsUnlocked = true; try { localStorage.setItem(secretsStorageKey, 'unlocked'); } catch {}
+  $('shareDialog').close(); renderSecrets(); $('secretsTitle').focus({ preventScroll: true }); $('secretAchievements').scrollIntoView({ behavior: 'smooth', block: 'start' }); reportGoal('secrets_unlocked', { confirmation: 'self_reported' });
+}
 function showReport(report, demo) {
   state.report = report; state.demo = demo; state.storyFinalReached = false; state.hideName = false; state.hiddenSearches = new Set();
+  secretsStorageKey = secretKey(report, demo); secretsUnlocked = false; secretShareReport = null; secretActivityReport = null;
+  try { secretsUnlocked = localStorage.getItem(secretsStorageKey) === 'unlocked'; } catch {}
   refreshSlides(); state.selected = new Set(state.slides.map((slide) => slide.id));
   $('mainContent').hidden = true; $('mainResults').hidden = false;
   const { stats, details, year } = report;
@@ -133,12 +181,14 @@ function showReport(report, demo) {
   const table = tableGroups.map((group, index) => `<tbody class="table-group" ${index ? 'data-extra hidden' : ''}><tr class="table-group-heading"><th colspan="2">${group.title}</th></tr>${group.rows.map(([key, value]) => { const hidden = ++visibleRow > 8; return `<tr ${hidden ? 'data-extra hidden' : ''}><th scope="row">${escapeHTML(key)}</th><td>${escapeHTML(value)}</td></tr>`; }).join('')}</tbody>`).join('');
   $('mainResults').innerHTML = `${demo ? '<section class="demo-convert"><div><p class="eyebrow">СЕЙЧАС ТЫ СМОТРИШЬ ПРИМЕР</p><h2>А что было в твоей ленте?</h2><p>Загрузи свой архив TikTok и получи личные итоги.</p></div><div class="demo-convert-actions"><button class="button primary" id="demoOwnReport">Создать мои итоги</button><button class="text-button" id="demoFileGuide">У меня пока нет файла</button></div></section>' : ''}<header class="results-header dashboard-header">${demo ? '<span class="result-demo">ДЕМО · ВЫМЫШЛЕННАЯ ИСТОРИЯ</span>' : ''}<p class="eyebrow">${year} · ${escapeHTML(report.platformName)}</p><h1>${escapeHTML(name)}, твои <em>итоги года.</em></h1><p>${w.realVideoCount ? `${escapeHTML(w.dateRange)} · история просмотров` : 'Итоги по доступным разделам файла'}${report.fileCount > 1 ? ` · объединено файлов: ${report.fileCount}` : ''}</p></header>
   <div class="dashboard-layout"><div class="dashboard-primary"><section class="story-launch"><div><span class="eyebrow">ТВОЙ ГОД ЗАСЛУЖИВАЕТ ИСТОРИИ</span><h2>Все твои «ещё одно».<br>В ${state.slides.length} слайдах.</h2><p>Рекорды, привычки и немного дружеского подкола. Включай — это про тебя.</p></div><button class="button primary" id="playReport"><span class="play-disc">▶</span><span>${demo ? 'Посмотреть сторис-пример' : 'Смотреть мои итоги'}<small>${state.slides.length} слайдов · около двух минут</small></span><b>↗</b></button><p class="launch-hint">Тап — следующий слайд · удержание или пробел — пауза</p></section>
+  <section id="secretAchievements" class="secret-achievements" aria-labelledby="secretsTitle"></section>
   ${reportCharts(report)}
   <section class="numbers-panel"><div class="section-topline"><h2>Вся твоя статистика</h2><span>${rowCount} показателей</span></div><table class="result-table" id="reportNumbers">${table}</table><button class="numbers-expand" id="toggleNumbers" aria-expanded="false">Показать все показатели (${rowCount}) ↓</button></section>
   </div>
   <aside class="dashboard-summary"><p class="eyebrow">ТВОЙ ГОД НА ОДНОЙ КАРТОЧКЕ</p><div class="summary-preview">${ReportView.card(state.slides.at(-1))}</div><button class="button dark summary-share" id="shareSummary">↗ Поделиться моими итогами</button><div class="summary-tools"><button class="button light" id="saveSummary">↓ Сохранить картинку</button><button class="button light" id="summaryCopyLink">Ссылка на сервис</button></div><p id="summaryStatus" role="status"></p><button class="text-button" id="openExport">Выбрать слайды для карусели →</button></aside></div>
   <a class="instagram-promo" href="https://inst.viktoor.ru/?utm_source=tiktok&amp;utm_medium=cross_promo&amp;utm_campaign=wrapped_2026" data-instagram-promo="report"><p class="eyebrow">А ЧТО БЫЛО В INSTAGRAM?</p><h3>Смотри, это мы.<br>Твой год в Reels.</h3><p>Лайки, сохранения и друзья, с которыми у вас общая лента мемов.</p><span>Получить мои итоги Instagram</span></a>
   <details class="method"><summary>Как считаются итоги?</summary><p>TikTok передаёт ограниченную историю просмотров. Пропущенные дни оцениваются по средней активности отдельно для каждого дня недели. Для текущего года — до последней даты истории, без будущих дней. Для оценки нужно не менее четырёх недель и 100 просмотров. При объединении архивов одинаковые события удаляются.</p><p>Время в ленте рассчитывается из среднего просмотра в 15 секунд. Заходы разделяются паузами более 30 минут; рекордный заход — интервал между первым и последним просмотром. Лайки на просмотр и рекорды считаются по доступной истории. Ночью считаем период с 00:00 до 05:00 в твоём часовом поясе.</p><p>Лайки, комментарии, поиски, сохранения, эфиры и сообщения фильтруются по выбранному году. Если в архиве есть переписки, собеседник определяется по числу сообщений — тексты переписок не показываются. Твой стиль — развлекательное описание привычек.</p></details><div class="result-ad" id="resultAd"></div><p class="export-support">Сервис бесплатный. <a href="https://pay.cloudtips.ru/p/fdadfe9d" target="_blank" rel="noopener">Поддержать автора ♡</a></p><div class="return-home"><button class="text-button" id="uploadMore">${demo ? 'Создать мои итоги' : 'Загрузить другие файлы'}</button><button class="text-button" id="backHome">← На главную</button></div>`;
+  renderSecrets();
   initReportCharts();
   $('toggleNumbers').onclick = () => {
     const expanded = $('toggleNumbers').getAttribute('aria-expanded') !== 'true';
@@ -303,8 +353,11 @@ function downloadBlob(blob, name) {
   const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = name;
   document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
-async function openShare(slide) {
+async function openShare(slide, forSecrets = false) {
   if (state.exportBusy) return;
+  secretShareReport = forSecrets ? state.report : null;
+  $('shareDialog').classList.toggle('for-secrets', forSecrets);
+  $('secretShareConfirmation').hidden = !forSecrets; $('confirmSecretShare').disabled = !forSecrets || secretActivityReport !== state.report;
   const request = ++shareRequest;
   sharedBlob = null; sharedName = `${state.report.platform}-${state.report.year}-${slide.id}.png`;
   if (sharedUrl) { URL.revokeObjectURL(sharedUrl); sharedUrl = null; }
@@ -367,7 +420,7 @@ function demoReport() {
     for (let i = 0; i < count; i++) {
       const time = base + (day % 7 === 0 ? 2 : 17) * 3600000 + i * (30 + day % 40) * 1000;
       if (time > +end) continue;
-      const record = { Date: stamp(time), Link: `demo-${day}-${i}` }; videos.push(record);
+      const record = { Date: stamp(time), Link: i === 0 ? 'https://www.tiktokv.com/share/video/6718335390845095173/' : `demo-${day}-${i}` }; videos.push(record);
       if (i % 6 === 0) likes.push({ date: record.Date, link: record.Link });
     }
     if (day % 3 === 0) searches.push({ Date: stamp(base), SearchTerm: terms[day % terms.length] });
@@ -376,7 +429,8 @@ function demoReport() {
   }
   const data = { Profile: { 'Profile Info': { ProfileMap: { userName: 'твой_ник' } } },
     'Your Activity': { 'Watch History': { VideoList: videos }, Searches: { SearchList: searches }, 'Share History': { ShareHistoryList: shares } },
-    'Likes and Favorites': { 'Like List': { ItemFavoriteList: likes }, 'Favorite Videos': { FavoriteVideoList: videos.slice(0, 24) } }, Comment: { Comments: { CommentsList: comments } } };
+    'Likes and Favorites': { 'Like List': { ItemFavoriteList: likes }, 'Favorite Videos': { FavoriteVideoList: videos.slice(0, 24) } }, Comment: { Comments: { CommentsList: comments } },
+    'Direct Message': { 'Direct Messages': { ChatHistory: { 'Chat History with друг_по_мемам:': Array.from({ length: 24 }, (_, i) => ({ Date: stamp(start + (i + 2) * 86400000), From: i % 3 ? 'твой_ник' : 'друг_по_мемам', Content: 'Демо-сообщение' })) } } } };
   const merged = DataProviders.merge([data]); showReport(merged.provider.analyze(merged.data, year, Intl.DateTimeFormat().resolvedOptions().timeZone), true); goal('view_demo');
 }
 document.addEventListener('DOMContentLoaded', () => {
@@ -409,15 +463,17 @@ document.addEventListener('DOMContentLoaded', () => {
     dialog.querySelector('form[method="dialog"]')?.addEventListener('submit', (event) => { if (isBusy()) event.preventDefault(); });
   });
 
+  $('confirmSecretShare').onclick = () => { if (!$('confirmSecretShare').disabled) unlockSecrets(); };
   $('shareDialog').addEventListener('close', () => { shareRequest++; });
-  $('saveSharedImage').onclick = () => { if (sharedBlob) { downloadBlob(sharedBlob, sharedName); savedImageGoal(); } };
+  $('saveSharedImage').onclick = () => { if (sharedBlob) { downloadBlob(sharedBlob, sharedName); savedImageGoal(); markSecretShareActivity(); } };
   $('nativeShareImage').onclick = async () => {
     if (!sharedBlob) return;
-    try { await navigator.share({ files: [new File([sharedBlob], sharedName, { type: 'image/png' })], title: 'Мои итоги TikTok', text: 'Твоя статистика на tiktok.viktoor.ru' }); reportGoal('native_share_success'); }
+    try { const file = new File([sharedBlob], sharedName, { type: 'image/png' }); const payload = { files: [file], title: 'Мои итоги TikTok', text: 'Смотри наши итоги! Создай свои на tiktok.viktoor.ru', url: 'https://tiktok.viktoor.ru/' };
+      await navigator.share(navigator.canShare?.(payload) ? payload : { files: [file] }); reportGoal('native_share_success'); markSecretShareActivity(); }
     catch (error) { if (error.name !== 'AbortError') $('shareStatus').textContent = 'Не удалось отправить. Сохрани картинку и отправь её вручную.'; }
   };
   $('copySiteLink').onclick = async () => {
-    try { await navigator.clipboard.writeText('https://tiktok.viktoor.ru/'); $('shareStatus').textContent = 'Ссылка на сервис скопирована. Личные данные в неё не входят.'; reportGoal('copy_service_link'); }
+    try { await navigator.clipboard.writeText('https://tiktok.viktoor.ru/'); $('shareStatus').textContent = 'Ссылка на сервис скопирована. Личные данные в неё не входят.'; reportGoal('copy_service_link'); markSecretShareActivity(); }
     catch { $('shareStatus').textContent = 'Ссылка на сервис: https://tiktok.viktoor.ru/'; }
   };
   const currentYear = new Date().getFullYear(); for (let year = currentYear; year >= 2018; year--) $('yearSelect').add(new Option(year === currentYear ? `${year} · текущий` : year, year));

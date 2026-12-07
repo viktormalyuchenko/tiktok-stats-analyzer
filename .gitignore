@@ -2,3 +2,7 @@
 user_data*.json
 TikTok_Data_*.zip
 preview-*.png
+
+# Local video playback prototype dependencies and temporary media.
+.local-video-deps/
+.local-video-cache/
