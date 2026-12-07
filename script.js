@@ -115,6 +115,7 @@ function reportCharts(report) {
   if (!w.realVideoCount) return '';
   return `<section class="report-charts"><div class="section-topline"><h2>Твой ритм в TikTok</h2></div><div class="activity-chart-grid">${activityChart('По часам', Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}:00`), w.hourlyActivity, 'var(--peach)')}${activityChart('По дням недели', ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'], [1, 2, 3, 4, 5, 6, 0].map((i) => d.weekdayCounts[i]), 'var(--lime)')}</div></section>`;
 }
+let secretsObserver = null, secretsViewSent = false;
 let secretsUnlocked = false, secretsStorageKey = '', secretShareReport = null, secretActivityReport = null;
 function secretKey(report, demo) {
   const raw = JSON.stringify([demo, report.platform, report.year, report.stats.profile.slideInfo.userName, report.stats.watchHistory.slideInfo.realVideoCount, report.stats.watchHistory.slideInfo.dateRange, report.details.secretFacts, report.details.bestie]);
@@ -128,10 +129,20 @@ function renderSecrets() {
   panel.innerHTML = secretsUnlocked ? `<p class="eyebrow">✦ ОТКРЫТО</p><h2 id="secretsTitle" tabindex="-1">TikTok хранит о тебе ${facts.length} ${facts.length === 1 ? 'секрет' : 'секрета'}.</h2><div class="secret-facts">${facts.map((fact, i) => `<article><span class="secret-number">СЕКРЕТ 0${i+1}</span><h3>${escapeHTML(fact.title)}</h3><p>${escapeHTML(fact.text)}</p>${fact.videoId ? `<div class="secret-video-actions"><a class="button light" href="${escapeHTML(fact.videoUrl)}" target="_blank" rel="noopener noreferrer" data-secret-link>Открыть в TikTok ↗</a></div>` : ''}</article>`).join('')}</div>` : `<p class="eyebrow">✦ СКРЫТО В ТВОЕЙ ИСТОРИИ</p><h2 id="secretsTitle">TikTok хранит о тебе ${facts.length} ${facts.length === 1 ? 'секрет' : 'секрета'}.</h2><p>Открой ${facts.length === 1 ? 'секретный факт' : facts.length + ' секретных факта'}: поделись карточкой с другом и возвращайся сюда.</p><div class="secret-locks" aria-label="Все секреты закрыты">${facts.map((fact,i)=>`<div class="secret-locked-card"><span class="secret-lock-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v3"/></svg></span><div><small>СЕКРЕТ 0${i+1}</small><b>${escapeHTML(fact.teaser || 'Что скрывает твоя история?')}</b><span class="secret-redacted" aria-hidden="true"><i></i><i></i></span></div></div>`).join('')}</div><button class="button primary" id="shareToUnlockSecrets">${state.report.details.bestie ? 'Отправить карточку своему бести →' : 'Отправить другу мои итоги →'}</button>${secretActivityReport === state.report ? '<button class="text-button secret-confirm-inline" id="confirmSecretsInline">Уже отправил — открыть все секреты</button>' : ''}<p class="secret-footnote">После отправки нажми «Готово, поделился» — откроются все секреты.</p>`;
   if ($('confirmSecretsInline')) $('confirmSecretsInline').onclick = unlockSecrets;
   if (!secretsUnlocked) $('shareToUnlockSecrets').onclick = () => { refreshSlides(); openShare(state.slides.find(slide => slide.id === 'bestie') || state.slides.at(-1), true); reportGoal('secret_share_start'); };
-  panel.querySelectorAll('[data-secret-link]').forEach(link => link.onclick = () => reportGoal('secret_tiktok_open'));
+  panel.querySelectorAll('[data-secret-link]').forEach(link => link.onclick = () => reportGoal('secret_tiktok_open', { secret: facts[Array.from(panel.querySelectorAll('.secret-facts article')).indexOf(link.closest('article'))]?.id || 'unknown' }));
+  secretsObserver?.disconnect();
+  if (!secretsViewSent && typeof IntersectionObserver === 'function') {
+    secretsObserver = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      secretsViewSent = true; secretsObserver.disconnect();
+      reportGoal('secrets_view', { unlocked: secretsUnlocked, count: facts.length });
+    }, { threshold: 0.15 });
+    secretsObserver.observe(panel);
+  }
 }
-function markSecretShareActivity() {
+function markSecretShareActivity(method) {
   if (secretShareReport !== state.report) return;
+  reportGoal('secret_share_action', { method });
   secretActivityReport = state.report; renderSecrets();
   $('confirmSecretShare').disabled = false;
 }
@@ -142,6 +153,7 @@ function unlockSecrets() {
 }
 function showReport(report, demo) {
   state.report = report; state.demo = demo; state.storyFinalReached = false; state.hideName = false; state.hiddenSearches = new Set();
+  secretsObserver?.disconnect(); secretsViewSent = false;
   secretsStorageKey = secretKey(report, demo); secretsUnlocked = false; secretShareReport = null; secretActivityReport = null;
   try { secretsUnlocked = localStorage.getItem(secretsStorageKey) === 'unlocked'; } catch {}
   refreshSlides(); state.selected = new Set(state.slides.map((slide) => slide.id));
@@ -444,15 +456,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   $('confirmSecretShare').onclick = () => { if (!$('confirmSecretShare').disabled) unlockSecrets(); };
   $('shareDialog').addEventListener('close', () => { shareRequest++; });
-  $('saveSharedImage').onclick = () => { if (sharedBlob) { downloadBlob(sharedBlob, sharedName); savedImageGoal(); markSecretShareActivity(); } };
+  $('saveSharedImage').onclick = () => { if (sharedBlob) { downloadBlob(sharedBlob, sharedName); savedImageGoal(); markSecretShareActivity('save_image'); } };
   $('nativeShareImage').onclick = async () => {
     if (!sharedBlob) return;
     try { const file = new File([sharedBlob], sharedName, { type: 'image/png' }); const payload = { files: [file], title: 'Мои итоги TikTok', text: 'Смотри наши итоги! Создай свои на tiktok.viktoor.ru', url: 'https://tiktok.viktoor.ru/' };
-      await navigator.share(navigator.canShare?.(payload) ? payload : { files: [file] }); reportGoal('native_share_success'); markSecretShareActivity(); }
+      await navigator.share(navigator.canShare?.(payload) ? payload : { files: [file] }); reportGoal('native_share_success'); markSecretShareActivity('native_share'); }
     catch (error) { if (error.name !== 'AbortError') $('shareStatus').textContent = 'Не удалось отправить. Сохрани картинку и отправь её вручную.'; }
   };
   $('copySiteLink').onclick = async () => {
-    try { await navigator.clipboard.writeText('https://tiktok.viktoor.ru/'); $('shareStatus').textContent = 'Ссылка на сервис скопирована. Личные данные в неё не входят.'; reportGoal('copy_service_link'); markSecretShareActivity(); }
+    try { await navigator.clipboard.writeText('https://tiktok.viktoor.ru/'); $('shareStatus').textContent = 'Ссылка на сервис скопирована. Личные данные в неё не входят.'; reportGoal('copy_service_link'); markSecretShareActivity('copy_link'); }
     catch { $('shareStatus').textContent = 'Ссылка на сервис: https://tiktok.viktoor.ru/'; }
   };
   const currentYear = new Date().getFullYear(); for (let year = currentYear; year >= 2018; year--) $('yearSelect').add(new Option(year === currentYear ? `${year} · текущий` : year, year));
