@@ -125,30 +125,9 @@ function renderSecrets() {
   const panel = $('secretAchievements'); if (!panel) return;
   const facts = state.report.details.secretFacts || [];
   panel.hidden = !facts.length; if (!facts.length) return;
-  panel.innerHTML = secretsUnlocked ? `<p class="eyebrow">✦ ОТКРЫТО</p><h2 id="secretsTitle" tabindex="-1">TikTok хранит о тебе ${facts.length} ${facts.length === 1 ? 'секрет' : 'секрета'}.</h2><div class="secret-facts">${facts.map((fact, i) => `<article><span class="secret-number">СЕКРЕТ 0${i+1}</span><h3>${escapeHTML(fact.title)}</h3><p>${escapeHTML(fact.text)}</p>${fact.videoId ? `<div class="secret-video-actions"><button class="button primary" data-secret-video="${escapeHTML(fact.videoId)}">▶ Смотреть здесь</button><a class="button light" href="${escapeHTML(fact.videoUrl)}" target="_blank" rel="noopener noreferrer" data-secret-link>Открыть в TikTok ↗</a></div><div class="secret-player"></div>` : ''}</article>`).join('')}</div>` : `<p class="eyebrow">✦ СКРЫТО В ТВОЕЙ ИСТОРИИ</p><h2 id="secretsTitle">TikTok хранит о тебе ${facts.length} ${facts.length === 1 ? 'секрет' : 'секрета'}.</h2><p>Открой ${facts.length === 1 ? 'секретный факт' : facts.length + ' секретных факта'}: поделись карточкой с другом и возвращайся сюда.</p><div class="secret-locks" aria-label="Все секреты закрыты">${facts.map((fact,i)=>`<div class="secret-locked-card"><span class="secret-lock-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v3"/></svg></span><div><small>СЕКРЕТ 0${i+1}</small><b>${escapeHTML(fact.teaser || 'Что скрывает твоя история?')}</b><span class="secret-redacted" aria-hidden="true"><i></i><i></i></span></div></div>`).join('')}</div><button class="button primary" id="shareToUnlockSecrets">${state.report.details.bestie ? 'Отправить карточку своему бести →' : 'Отправить другу мои итоги →'}</button>${secretActivityReport === state.report ? '<button class="text-button secret-confirm-inline" id="confirmSecretsInline">Уже отправил — открыть все секреты</button>' : ''}<p class="secret-footnote">После отправки нажми «Готово, поделился» — откроются все секреты.</p>`;
+  panel.innerHTML = secretsUnlocked ? `<p class="eyebrow">✦ ОТКРЫТО</p><h2 id="secretsTitle" tabindex="-1">TikTok хранит о тебе ${facts.length} ${facts.length === 1 ? 'секрет' : 'секрета'}.</h2><div class="secret-facts">${facts.map((fact, i) => `<article><span class="secret-number">СЕКРЕТ 0${i+1}</span><h3>${escapeHTML(fact.title)}</h3><p>${escapeHTML(fact.text)}</p>${fact.videoId ? `<div class="secret-video-actions"><a class="button light" href="${escapeHTML(fact.videoUrl)}" target="_blank" rel="noopener noreferrer" data-secret-link>Открыть в TikTok ↗</a></div>` : ''}</article>`).join('')}</div>` : `<p class="eyebrow">✦ СКРЫТО В ТВОЕЙ ИСТОРИИ</p><h2 id="secretsTitle">TikTok хранит о тебе ${facts.length} ${facts.length === 1 ? 'секрет' : 'секрета'}.</h2><p>Открой ${facts.length === 1 ? 'секретный факт' : facts.length + ' секретных факта'}: поделись карточкой с другом и возвращайся сюда.</p><div class="secret-locks" aria-label="Все секреты закрыты">${facts.map((fact,i)=>`<div class="secret-locked-card"><span class="secret-lock-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v3"/></svg></span><div><small>СЕКРЕТ 0${i+1}</small><b>${escapeHTML(fact.teaser || 'Что скрывает твоя история?')}</b><span class="secret-redacted" aria-hidden="true"><i></i><i></i></span></div></div>`).join('')}</div><button class="button primary" id="shareToUnlockSecrets">${state.report.details.bestie ? 'Отправить карточку своему бести →' : 'Отправить другу мои итоги →'}</button>${secretActivityReport === state.report ? '<button class="text-button secret-confirm-inline" id="confirmSecretsInline">Уже отправил — открыть все секреты</button>' : ''}<p class="secret-footnote">После отправки нажми «Готово, поделился» — откроются все секреты.</p>`;
   if ($('confirmSecretsInline')) $('confirmSecretsInline').onclick = unlockSecrets;
   if (!secretsUnlocked) $('shareToUnlockSecrets').onclick = () => { refreshSlides(); openShare(state.slides.find(slide => slide.id === 'bestie') || state.slides.at(-1), true); reportGoal('secret_share_start'); };
-  panel.querySelectorAll('[data-secret-video]').forEach(button => button.onclick = () => {
-    const player = button.closest('article').querySelector('.secret-player');
-    if (player.firstChild) { player.replaceChildren(); button.textContent = '▶ Смотреть здесь'; return; }
-    const localPlayback = ['localhost', '127.0.0.1'].includes(location.hostname);
-    const frame = document.createElement(localPlayback ? 'video' : 'iframe');
-    if (localPlayback) {
-      frame.controls = true; frame.playsInline = true; frame.autoplay = true;
-      frame.preload = 'metadata'; frame.src = `/api/local-video/${button.dataset.secretVideo}`;
-      frame.setAttribute('aria-label', 'Видео из твоей истории TikTok');
-      frame.addEventListener('error', () => {
-        if (!frame.isConnected) return;
-        player.replaceChildren(); button.textContent = '↻ Попробовать ещё';
-      }, { once: true });
-    } else {
-      frame.src = `https://www.tiktok.com/player/v1/${button.dataset.secretVideo}?embed_from=oembed&autoplay=1&muted=1&controls=1&description=1&music_info=1`;
-      frame.title = 'Видео из твоей истории TikTok';
-      frame.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; gyroscope; picture-in-picture; web-share';
-      frame.referrerPolicy = 'strict-origin-when-cross-origin'; frame.allowFullscreen = true;
-    }
-    player.append(frame); button.textContent = 'Закрыть видео'; reportGoal('secret_video_open');
-  });
   panel.querySelectorAll('[data-secret-link]').forEach(link => link.onclick = () => reportGoal('secret_tiktok_open'));
 }
 function markSecretShareActivity() {
