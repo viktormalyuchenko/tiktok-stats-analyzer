@@ -16,7 +16,59 @@ function syncOverlays() {
 }
 function goal(name, params = {}) { if (typeof ym === 'function') ym(99841001, 'reachGoal', name, { ui_version: '2026-v3', ...params }); }
 function reportGoal(name, params = {}) { goal(state.demo ? `demo_${name}` : name, params); }
-function savedImageGoal() { reportGoal('save_image'); goal(state.demo ? 'demo_save' : 'share_results'); }
+let coffeeSeen = new Set();
+let coffeeAsked = false;
+const coffeeObserver = typeof IntersectionObserver === 'function' ? new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    const link = entry.target;
+    if (entry.intersectionRatio >= .5 && link.isConnected && !document.hidden &&
+        (!document.querySelector('dialog[open]') || link.closest('dialog[open]'))) coffeeView(link);
+  }
+}, { threshold: .5 }) : null;
+function coffeeView(link) {
+  const place = link.dataset.coffee;
+  if (coffeeSeen.has(place)) return;
+  coffeeSeen.add(place);
+  goal('coffee_' + place + '_view');
+}
+function observeCoffee() {
+  coffeeObserver?.disconnect();
+  document.querySelectorAll('[data-coffee]').forEach(link => coffeeObserver?.observe(link));
+}
+document.addEventListener('visibilitychange', observeCoffee);
+document.addEventListener('close', observeCoffee, true);
+document.addEventListener('click', event => {
+  const link = event.target.closest('a[data-coffee]');
+  if (!link) return;
+  coffeeView(link);
+  goal('coffee_' + link.dataset.coffee + '_click');
+});
+function coffeeLink(place) {
+  return '<a class="coffee-link" data-open-support data-coffee="' + place + '" href="https://yoomoney.ru/to/410016256312437" target="_blank" rel="noopener noreferrer">☕ Угостить автора кофе ↗</a>';
+}
+function coffeeBlock(place) {
+  const count = state.report.stats.watchHistory.slideInfo.realVideoCount;
+  const title = count ? 'В твоей истории ' + count.toLocaleString('ru-RU') + ' ' +
+    ({ one: 'просмотр', few: 'просмотра', many: 'просмотров' }[new Intl.PluralRules('ru').select(count)] || 'просмотров') + '!' : 'Как тебе итоги за ' + state.report.year + ' год?';
+  return '<div class="coffee-box ym-hide-content"><div><strong id="coffee-' + place + '">' + title +
+    '</strong><p>Я собрал всё это в одну историю. Если понравилось, можешь угостить меня кофе.</p></div>' + coffeeLink(place) + '</div>';
+}
+function askForCoffee() {
+  if (state.demo || coffeeAsked || $('secretShareConfirmation')?.hidden === false && $('shareDialog').open) return;
+  const key = 'coffee-after-save-v1';
+  try { if (sessionStorage.getItem(key)) return; } catch {}
+  const dialog = document.createElement('dialog');
+  dialog.className = 'coffee-dialog';
+  dialog.setAttribute('aria-labelledby', 'coffee-save');
+  dialog.innerHTML = coffeeBlock('save') + '<form method="dialog"><button class="text-button">Не сейчас</button></form>';
+  document.body.append(dialog);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  dialog.showModal();
+  coffeeAsked = true;
+  try { sessionStorage.setItem(key, '1'); } catch {}
+  observeCoffee();
+}
+function savedImageGoal() { reportGoal('save_image'); goal(state.demo ? 'demo_save' : 'share_results'); askForCoffee(); }
 function startOwnReport(source) { if ($('storyDialog').open) closeStory(); showUpload(source); }
 function loadLibrary(name, url) {
   if (window[name]) return Promise.resolve();
@@ -173,6 +225,7 @@ function unlockSecrets() {
   $('shareDialog').close(); renderSecrets(); $('secretsTitle').focus({ preventScroll: true }); $('secretAchievements').scrollIntoView({ behavior: 'smooth', block: 'start' }); reportGoal('secrets_unlocked', { confirmation: 'self_reported' });
 }
 function showReport(report, demo) {
+  coffeeSeen.clear();
   state.report = report; state.demo = demo; state.storyFinalReached = false; state.hideName = false; state.hiddenSearches = new Set();
   secretsObserver?.disconnect(); secretsViewSent = false;
   secretsStorageKey = secretKey(report, demo); secretsUnlocked = false; secretShareReport = null; secretActivityReport = null;
@@ -199,7 +252,7 @@ function showReport(report, demo) {
   </div>
   <aside class="dashboard-summary"><p class="eyebrow">ТВОЙ ГОД НА ОДНОЙ КАРТОЧКЕ</p><div class="summary-preview">${ReportView.card(state.slides.at(-1))}</div><button class="button dark summary-share" id="shareSummary">↗ Поделиться моими итогами</button><div class="summary-tools"><button class="button light" id="saveSummary">↓ Сохранить картинку</button><button class="button light" id="summaryCopyLink">Ссылка на сервис</button></div><p id="summaryStatus" role="status"></p><button class="text-button" id="openExport">Выбрать слайды для карусели →</button></aside></div>
   <a class="instagram-promo" href="https://inst.viktoor.ru/?utm_source=tiktok&amp;utm_medium=cross_promo&amp;utm_campaign=wrapped_2026" data-instagram-promo="report"><p class="eyebrow">А ЧТО БЫЛО В INSTAGRAM?</p><h3>Смотри, это мы.<br>Твой год в Reels.</h3><p>Лайки, сохранения и друзья, с которыми у вас общая лента мемов.</p><span>Получить мои итоги Instagram</span></a>
-  <details class="method"><summary>Как считаются итоги?</summary><p>TikTok передаёт ограниченную историю просмотров. Пропущенные дни оцениваются по средней активности отдельно для каждого дня недели. Для текущего года — до последней даты истории, без будущих дней. Для оценки нужно не менее четырёх недель и 100 просмотров. При объединении архивов одинаковые события удаляются.</p><p>Время в ленте рассчитывается из среднего просмотра в 15 секунд. Заходы разделяются паузами более 30 минут; рекордный заход — интервал между первым и последним просмотром. Лайки на просмотр и рекорды считаются по доступной истории. Ночью считаем период с 00:00 до 05:00 в твоём часовом поясе.</p><p>Лайки, комментарии, поиски, сохранения, эфиры и сообщения фильтруются по выбранному году. Если в архиве есть переписки, собеседник определяется по числу сообщений — тексты переписок не показываются. Твой стиль — развлекательное описание привычек.</p></details><div class="result-ad" id="resultAd"></div><p class="export-support">Сервис бесплатный. <a data-open-support href="https://yoomoney.ru/to/410016256312437" target="_blank" rel="noopener noreferrer">Поддержать автора ♡</a></p><div class="return-home"><button class="text-button" id="uploadMore">${demo ? 'Создать мои итоги' : 'Загрузить другие файлы'}</button><button class="text-button" id="backHome">← На главную</button></div>`;
+  <details class="method"><summary>Как считаются итоги?</summary><p>TikTok передаёт ограниченную историю просмотров. Пропущенные дни оцениваются по средней активности отдельно для каждого дня недели. Для текущего года — до последней даты истории, без будущих дней. Для оценки нужно не менее четырёх недель и 100 просмотров. При объединении архивов одинаковые события удаляются.</p><p>Время в ленте рассчитывается из среднего просмотра в 15 секунд. Заходы разделяются паузами более 30 минут; рекордный заход — интервал между первым и последним просмотром. Лайки на просмотр и рекорды считаются по доступной истории. Ночью считаем период с 00:00 до 05:00 в твоём часовом поясе.</p><p>Лайки, комментарии, поиски, сохранения, эфиры и сообщения фильтруются по выбранному году. Если в архиве есть переписки, собеседник определяется по числу сообщений — тексты переписок не показываются. Твой стиль — развлекательное описание привычек.</p></details><div class="result-ad" id="resultAd"></div>${demo ? '' : coffeeBlock('report')}<div class="return-home"><button class="text-button" id="uploadMore">${demo ? 'Создать мои итоги' : 'Загрузить другие файлы'}</button><button class="text-button" id="backHome">← На главную</button></div>`;
   renderSecrets();
   initReportCharts();
   $('toggleNumbers').onclick = () => {
@@ -214,6 +267,7 @@ function showReport(report, demo) {
     catch { $('summaryStatus').textContent = 'Ссылка: https://tiktok.viktoor.ru/'; }
   };
   $('playReport').onclick = startStory; $('openExport').onclick = openExport;
+  observeCoffee();
   $('saveSummary').onclick = async () => {
     const button = $('saveSummary'); button.disabled = true;
     try { await saveSingle(state.slides.at(-1)); } catch (error) { button.textContent = error.message; }
@@ -289,6 +343,7 @@ function renderStory() {
   if (!finale) { finale = document.createElement('div'); finale.id = 'storyFinaleActions'; finale.className = 'story-finale-actions'; $('storyDialog').appendChild(finale); }
   finale.hidden = slide.kind !== 'summary';
   finale.innerHTML = slide.kind === 'summary' ? `${state.demo ? '<button class="button primary" id="finaleOwnReport">Создать мои итоги</button>' : '<button class="button primary" id="finaleShare">Поделиться моими итогами ↗</button>'}<button class="text-button" id="finaleReplay">↻ Посмотреть ещё раз</button><button class="text-button" id="finaleReport">Вернуться к статистике →</button>` : '';
+  if (slide.kind === 'summary' && !state.demo) { $('finaleShare').insertAdjacentHTML('afterend', coffeeLink('final')); observeCoffee(); }
   if (slide.kind === 'summary') { if (!state.storyFinalReached) { reportGoal('recap_final'); state.storyFinalReached = true; } if (state.demo) $('finaleOwnReport').onclick = () => startOwnReport('demo_finale'); else $('finaleShare').onclick = () => { setStoryPaused(true); openShare(slide); }; $('finaleReplay').onclick = startStory; $('finaleReport').onclick = closeStory; }
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const card = $('storyStage').firstElementChild;
