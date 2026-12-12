@@ -51,12 +51,8 @@ recap_final фиксирует достижение финала, включая
 ## Поддержка автора
 
 Добавить JavaScript-цели:
-- open_support — открыл выбор способов поддержки.
-- support_method — выбрал способ: provider=yoomoney,
-  action=show_button/open_provider.
-
-show_button означает показ официальной кнопки ЮMoney, не клик внутри iframe.
-open_provider означает переход на сайт провайдера. Ни одно событие не подтверждает донат.
+- open_support — клик по ссылке поддержки.
+- support_method — переход в ЮMoney, provider=yoomoney, action=open_provider. Обе цели фиксируют клик, а не оплату.
 
 ## Переход в Instagram
 
