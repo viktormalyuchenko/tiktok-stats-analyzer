@@ -52,7 +52,7 @@ recap_final фиксирует достижение финала, включая
 
 Добавить JavaScript-цели:
 - open_support — открыл выбор способов поддержки.
-- support_method — выбрал способ: provider=yoomoney/cloudtips,
+- support_method — выбрал способ: provider=yoomoney,
   action=show_button/open_provider.
 
 show_button означает показ официальной кнопки ЮMoney, не клик внутри iframe.

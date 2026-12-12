@@ -1,6 +1,5 @@
 /* Shared support chooser; no payment credentials or personal analytics data. */
 (() => {
-  const cloudtips = 'https://pay.cloudtips.ru/p/fdadfe9d';
   const yoomoney = 'https://yoomoney.ru/quickpay/fundraise/button?billNumber=1LUE8M64OO6.261203&';
   const track = (name, params = {}) => {
     if (typeof window.ym === 'function') window.ym(99841001, 'reachGoal', name, { ui_version: '2026-v3', ...params });
@@ -9,7 +8,7 @@
     const dialog = document.createElement('dialog');
     dialog.id = 'supportDialog'; dialog.className = 'support-dialog';
     dialog.setAttribute('aria-labelledby', 'supportTitle');
-    dialog.innerHTML = `<form method="dialog"><button class="dialog-close" aria-label="Закрыть поддержку">×</button></form><p class="eyebrow">СПАСИБО, ЧТО ТЫ ЗДЕСЬ</p><h2 id="supportTitle">Поддержать автора</h2><p>Понравились итоги? Помоги сервису встретить следующий год ☕</p><div class="support-methods"><button class="support-yoomoney" id="chooseYoomoney"><strong>ЮMoney</strong><span>Открыть кнопку перевода</span></button><div class="support-payment" id="yoomoneyPayment" hidden><p>Сумму выберешь на странице ЮMoney.</p><div id="yoomoneyButton"></div><p class="support-fallback">Кнопка не загрузилась? <a href="https://yoomoney.ru/to/410016256312437" target="_blank" rel="noopener noreferrer" data-support-provider="yoomoney">Открыть ЮMoney</a></p></div><a class="support-cloudtips" href="${cloudtips}" target="_blank" rel="noopener noreferrer" data-support-provider="cloudtips"><strong>CloudTips</strong><span>Другой способ поддержки</span></a></div><p class="support-note">Поддержка добровольная. Все итоги остаются бесплатными.</p>`;
+    dialog.innerHTML = `<form method="dialog"><button class="dialog-close" aria-label="Закрыть поддержку">×</button></form><p class="eyebrow">СПАСИБО, ЧТО ТЫ ЗДЕСЬ</p><h2 id="supportTitle">Поддержать автора</h2><p>Понравились итоги? Помоги сервису встретить следующий год ☕</p><div class="support-methods"><button class="support-yoomoney" id="chooseYoomoney"><strong>ЮMoney</strong><span>Открыть кнопку перевода</span></button><div class="support-payment" id="yoomoneyPayment" hidden><p>Сумму выберешь на странице ЮMoney.</p><div id="yoomoneyButton"></div><p class="support-fallback">Кнопка не загрузилась? <a href="https://yoomoney.ru/to/410016256312437" target="_blank" rel="noopener noreferrer" data-support-provider="yoomoney">Открыть ЮMoney</a></p></div></div><p class="support-note">Поддержка добровольная. Все итоги остаются бесплатными.</p>`;
     document.body.appendChild(dialog);
     let scrollBefore = 0, hadOverlay = false, startedOutside = false;
     const outside = (event) => {
@@ -42,7 +41,7 @@
     document.addEventListener('click', (event) => {
       const link = event.target.closest('a'); if (!link) return;
       if (link.dataset.supportProvider) { track('support_method', { provider: link.dataset.supportProvider, action: 'open_provider' }); return; }
-      if (link.href !== cloudtips) return;
+      if (!link.hasAttribute('data-open-support')) return;
       event.preventDefault();
       if (dialog.open) return;
       scrollBefore = window.scrollY; hadOverlay = document.documentElement.classList.contains('overlay-open');
