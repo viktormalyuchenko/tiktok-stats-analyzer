@@ -32,15 +32,33 @@ function setUploadStatus(text, error = false) { $('uploadStatus').textContent = 
 function showUpload(source = 'report') { if (state.busy || state.exportBusy || $('uploadModal').open) return; goal('open_upload', { source, from_demo: state.demo }); if (state.demo) goal('demo_to_upload', { source }); setUploadStatus(''); $('guideDialog').close(); $('uploadModal').showModal(); }
 function showGuide() { goal('view_guide'); $('uploadModal').close(); if (!$('guideDialog').open) $('guideDialog').showModal(); }
 function refreshSlides() { state.slides = ReportView.build(state.report, { hideName: state.hideName, hiddenSearches: state.hiddenSearches }); }
+function analysisErrorReason(error) {
+  const message = error?.message || '';
+  if (error instanceof SyntaxError) return 'invalid_json';
+  if (/^Архив больше/.test(message)) return 'too_large';
+  if (/^Выбери файл ZIP/.test(message)) return 'format';
+  if (/^В ZIP не найден/.test(message)) return 'missing_json';
+  if (/^(Формат не распознан|Файл пуст|Неверный формат JSON)/.test(message)) return 'schema';
+  if (/^В архиве нет активности/.test(message)) return 'no_activity';
+  if (/^(В файлах разные аккаунты|Выберите архивы одной платформы)/.test(message)) return 'merge';
+  if (/^Не удалось загрузить библиотеку/.test(message)) return 'library';
+  if (error?.name === 'NotReadableError') return 'read';
+  return 'other';
+}
 async function readExport(file) {
   if (file.size > 250 * 1024 * 1024) throw new Error('Архив больше 250 МБ. Выбери JSON с данными без медиафайлов.');
   if (/\.json$/i.test(file.name)) return JSON.parse(await file.text());
   if (!/\.zip$/i.test(file.name)) throw new Error('Выбери файл ZIP или JSON из TikTok.');
   await loadLibrary('JSZip', 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
-  const zip = await JSZip.loadAsync(file);
+  let zip;
+  try { zip = await JSZip.loadAsync(file); }
+  catch (error) { throw Object.assign(error, { zipReadFailed: true }); }
   const entry = Object.values(zip.files).find((item) => !item.dir && /(?:^|\/)user[_ ]?data.*\.json$/i.test(item.name));
   if (!entry) throw new Error('В ZIP не найден JSON TikTok. При запросе данных выбери формат JSON, а не TXT.');
-  return JSON.parse(await entry.async('string'));
+  let content;
+  try { content = await entry.async('string'); }
+  catch (error) { throw Object.assign(error, { zipReadFailed: true }); }
+  return JSON.parse(content);
 }
 async function handleFiles(files) {
   if (state.busy || !files?.length) return;
@@ -56,7 +74,10 @@ async function handleFiles(files) {
     report.fileCount = exports.length; showReport(report, false); goal('analysis_success');
     if (exports.length > 1) goal('merge_archives'); $('uploadModal').close();
   } catch (error) {
-    setUploadStatus(error instanceof SyntaxError ? 'Не получилось прочитать JSON. Выбери исходный файл из выгрузки TikTok.' : error.message, true); goal('analysis_error');
+    setUploadStatus(error instanceof SyntaxError ? 'Не получилось прочитать JSON. Выбери исходный файл из выгрузки TikTok.' : error.message, true);
+    const reason = error?.zipReadFailed ? 'zip' : analysisErrorReason(error);
+    goal('analysis_error', { reason });
+    goal('analysis_error_' + reason);
   } finally { state.busy = false; $('zipFileInput').disabled = false; $('zipFileInput').value = ''; }
 }
 function chartPercent(value, total) {

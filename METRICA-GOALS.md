@@ -78,3 +78,17 @@ request_tiktok_data — переход на веб-страницу запрос
 Для демо используется префикс demo_. В события не передаются имена, ссылки на видео или содержимое архива.
 
 В Метрике: тип цели «JavaScript-событие», идентификатор точно как в списке. Демо-цели можно не создавать.
+
+## Причины ошибок TikTok
+Общая цель analysis_error получает параметр reason. Одновременно отправляется одна отдельная цель без имени файла и содержимого архива.
+- analysis_error_format — Неподдерживаемый формат файла
+- analysis_error_too_large — Файл больше 250 МБ
+- analysis_error_missing_json — В ZIP не найден JSON TikTok
+- analysis_error_zip — Не удалось распаковать ZIP
+- analysis_error_invalid_json — Ошибка разбора JSON
+- analysis_error_schema — Не распознана структура выгрузки TikTok
+- analysis_error_no_activity — Нет активности за выбранный год
+- analysis_error_merge — Несовместимые архивы
+- analysis_error_library — Не загрузилась библиотека ZIP
+- analysis_error_read — Браузер не смог прочитать файл
+- analysis_error_other — Прочая ошибка анализа
