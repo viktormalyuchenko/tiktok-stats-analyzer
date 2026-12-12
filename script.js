@@ -16,6 +16,20 @@ function syncOverlays() {
 }
 function goal(name, params = {}) { if (typeof ym === 'function') ym(99841001, 'reachGoal', name, { ui_version: '2026-v3', ...params }); }
 function reportGoal(name, params = {}) { goal(state.demo ? `demo_${name}` : name, params); }
+const experimentGroups = new Map();
+function experimentGroup(name) {
+  if (experimentGroups.has(name)) return experimentGroups.get(name);
+  const key = 'experiment:' + name;
+  let group;
+  try { group = localStorage.getItem(key); } catch {}
+  if (group !== 'A' && group !== 'B') {
+    group = Math.random() < 0.5 ? 'A' : 'B';
+    try { localStorage.setItem(key, group); } catch {}
+  }
+  experimentGroups.set(name, group);
+  return group;
+}
+const coffeeGroup = () => experimentGroup('coffee_v1');
 let coffeeSeen = new Set();
 let coffeeAsked = false;
 const coffeeObserver = typeof IntersectionObserver === 'function' ? new IntersectionObserver(entries => {
@@ -29,7 +43,11 @@ function coffeeView(link) {
   const place = link.dataset.coffee;
   if (coffeeSeen.has(place)) return;
   coffeeSeen.add(place);
-  goal('coffee_' + place + '_view');
+  const counter = 99841001;
+  if (counter && typeof ym === 'function') {
+    ym(counter, 'params', { coffee_v1: coffeeGroup(), ['coffee_v1_' + place]: coffeeGroup() });
+  }
+  goal('coffee_' + place + '_view', { variant: coffeeGroup() });
 }
 function observeCoffee() {
   coffeeObserver?.disconnect();
@@ -41,17 +59,17 @@ document.addEventListener('click', event => {
   const link = event.target.closest('a[data-coffee]');
   if (!link) return;
   coffeeView(link);
-  goal('coffee_' + link.dataset.coffee + '_click');
+  goal('coffee_' + link.dataset.coffee + '_click', { variant: coffeeGroup() });
 });
 function coffeeLink(place) {
-  return '<a class="coffee-link" data-open-support data-coffee="' + place + '" href="https://yoomoney.ru/to/410016256312437" target="_blank" rel="noopener noreferrer">☕ Угостить автора кофе ↗</a>';
+  return '<a class="coffee-link" data-open-support data-coffee="' + place + '" href="https://yoomoney.ru/to/410016256312437" target="_blank" rel="noopener noreferrer">' + (coffeeGroup() === 'B' ? '❤️ Поддержать проект' : '☕ Угостить автора кофе') + ' ↗</a>';
 }
 function coffeeBlock(place) {
   const count = state.report.stats.watchHistory.slideInfo.realVideoCount;
   const title = count ? 'В твоей истории ' + count.toLocaleString('ru-RU') + ' ' +
     ({ one: 'просмотр', few: 'просмотра', many: 'просмотров' }[new Intl.PluralRules('ru').select(count)] || 'просмотров') + '!' : 'Как тебе итоги за ' + state.report.year + ' год?';
   return '<div class="coffee-box ym-hide-content"><div><strong id="coffee-' + place + '">' + title +
-    '</strong><p>Я собрал всё это в одну историю. Если понравилось, можешь угостить меня кофе.</p></div>' + coffeeLink(place) + '</div>';
+    '</strong><p>' + (coffeeGroup() === 'B' ? 'Сервис бесплатный. Если тебе понравились итоги, поддержи проект. Даже 50 ₽ будет приятно ❤️' : 'Я собрал всё это в одну историю. Если понравилось, можешь угостить меня кофе.') + '</p></div>' + coffeeLink(place) + '</div>';
 }
 function askForCoffee() {
   if (state.demo || coffeeAsked || $('secretShareConfirmation')?.hidden === false && $('shareDialog').open) return;
