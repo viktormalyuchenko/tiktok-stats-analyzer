@@ -88,3 +88,12 @@ request_tiktok_data — переход на веб-страницу запрос
 - analysis_error_library — Не загрузилась библиотека ZIP
 - analysis_error_read — Браузер не смог прочитать файл
 - analysis_error_other — Прочая ошибка анализа
+
+## Диагностика analysis_error
+- file_type — zip, json, txt, mp4, mov, rar, 7z, html, other или multiple для общей ошибки нескольких выгрузок.
+- size_mb — 0-1, 1-10, 10-50, 50-250, 250-500, 500+ (граница включена справа).
+- zip_txt — yes/no, есть ли TXT.
+- zip_json — tiktok_name (подходящее имя), other (только другие имена JSON), none.
+- zip_instagram — yes/no, найдены ли характерные папки Instagram.
+- unknown — ZIP не проверен. Для multiple параметры отдельного файла не передаются.
+Имена файлов и содержимое не передаются. Один визит может содержать несколько попыток.

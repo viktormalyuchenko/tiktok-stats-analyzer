@@ -90,3 +90,7 @@ html.overlay-open,body.overlay-open{height:100dvh;overflow:hidden!important;over
 dialog.coffee-dialog{margin:auto;padding:0 0 16px;width:min(390px,92vw);max-height:90dvh;overflow:auto;border:0;border-radius:24px;background:#fff7e6;color:#19191b;text-align:center}
 .coffee-dialog::backdrop{background:#100e18a8}.coffee-dialog .coffee-box{margin:0 0 12px}.coffee-dialog .coffee-link{width:100%}.coffee-dialog .text-button{color:#413b36;padding:10px}
 @media(max-width:700px){.coffee-box .coffee-link{width:100%}.story-finale-actions:has(.coffee-link){gap:6px;bottom:max(10px,env(safe-area-inset-bottom))}.story-finale-actions .coffee-link{width:100%;padding:8px}}
+
+#uploadStatus.error{background:#fff0ea;border:1px solid #edb4a8;border-radius:16px;padding:16px;text-align:left;color:#51231e;font-size:15px;line-height:1.45}
+#uploadStatus.error strong{display:block;font-size:18px;margin-bottom:6px}
+#uploadStatus.error :is(button,a){display:block;margin-top:12px;width:100%;box-sizing:border-box;text-align:center;background:#19191b;color:#fff;padding:13px;border:0;border-radius:12px;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}

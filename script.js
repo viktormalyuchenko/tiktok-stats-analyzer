@@ -115,7 +115,50 @@ function analysisErrorReason(error) {
   if (error?.name === 'NotReadableError') return 'read';
   return 'other';
 }
-async function readExport(file) {
+function uploadInfo(file) {
+  const ext = file.name.match(/\.(zip|json|txt|mp4|mov|rar|7z|html)$/i)?.[1].toLowerCase() || 'other';
+  const mb = file.size / 1048576;
+  return { file_type: ext, size_mb: mb <= 1 ? '0-1' : mb <= 10 ? '1-10' : mb <= 50 ? '10-50' : mb <= 250 ? '50-250' : mb <= 500 ? '250-500' : '500+',
+    zip_txt: 'unknown', zip_json: 'unknown', zip_instagram: 'unknown' };
+}
+function showUploadError(reason, info, file) {
+  const messages = {
+    too_large: ['Файл больше 250 МБ', 'Размер файла — ' + Math.ceil(file.size / 1048576) + ' МБ. Если это ZIP, распакуй его и выбери отдельно user_data.json размером до 250 МБ.'],
+    format: ['Этот формат не подходит', 'Выбери ZIP из TikTok или файл user_data.json из него.'],
+    zip: ['Не удалось открыть ZIP', 'Скачай архив заново или распакуй его и выбери user_data.json.'],
+    invalid_json: ['Не удалось прочитать JSON', 'Скачай выгрузку заново и выбери исходный ZIP или JSON.'],
+    missing_json: ['Не нашли данные TikTok в ZIP', 'Проверь, что это выгрузка TikTok в формате JSON.'],
+    schema: ['Не узнаём структуру файла', 'Выбери исходный ZIP или user_data.json из выгрузки TikTok.'],
+    no_activity: ['Нет активности за выбранный год', 'Выбери другой год и загрузи файл ещё раз. Если год верный, запроси выгрузку со всеми разделами.', 'year'],
+    merge: ['Архивы не подходят друг другу', 'Выбери файлы одного аккаунта TikTok.'],
+    library: ['Не загрузился модуль для ZIP', 'Проверь подключение к интернету или выбери распакованный JSON.'],
+    read: ['Браузер не прочитал файл', 'Сохрани файл на устройстве и выбери его заново.'],
+    other: ['Не удалось собрать итоги', 'Попробуй загрузить исходный ZIP или JSON ещё раз.']
+  };
+  let message = messages[reason];
+  if (reason === 'missing_json' && info.zip_instagram === 'yes')
+    message = ['Похоже, это архив Instagram', 'Для него есть отдельный сервис. Там нужно будет выбрать файл заново.', 'instagram'];
+  else if (reason === 'missing_json' && info.zip_json === 'other')
+    message = ['В ZIP есть JSON с другим именем', 'Распакуй архив и выбери JSON с данными TikTok отдельно.'];
+  else if (info.file_type === 'txt' || (reason === 'missing_json' && info.zip_txt === 'yes'))
+    message = ['Найден TXT, а нужен JSON', 'Запроси данные в TikTok заново. В пункте «Формат файла» выбери JSON, затем нажми «Выбрать все» и «Запросить данные».', 'guide'];
+  const [title, detail, action] = message;
+  setUploadStatus('', true);
+  const box = $('uploadStatus'), heading = document.createElement('strong');
+  heading.textContent = title;
+  const link = document.createElement(action === 'instagram' ? 'a' : 'button');
+  if (action === 'instagram') {
+    link.href = 'https://inst.viktoor.ru/'; link.target = '_blank'; link.rel = 'noopener noreferrer';
+    link.textContent = 'Перейти к итогам Instagram ↗';
+  } else {
+    link.type = 'button';
+    link.textContent = action === 'guide' ? 'Как получить JSON' : action === 'year' ? 'Выбрать год' : 'Выбрать другой файл';
+    link.onclick = action === 'guide' ? showGuide : action === 'year' ? () => $('yearSelect').focus() : () => $('zipFileInput').click();
+  }
+  box.append(heading, detail, link);
+  if ($('uploadModal').open) box.scrollIntoView({ block: 'nearest' });
+}
+async function readExport(file, info) {
   if (file.size > 250 * 1024 * 1024) throw new Error('Архив больше 250 МБ. Выбери JSON с данными без медиафайлов.');
   if (/\.json$/i.test(file.name)) return JSON.parse(await file.text());
   if (!/\.zip$/i.test(file.name)) throw new Error('Выбери файл ZIP или JSON из TikTok.');
@@ -123,7 +166,11 @@ async function readExport(file) {
   let zip;
   try { zip = await JSZip.loadAsync(file); }
   catch (error) { throw Object.assign(error, { zipReadFailed: true }); }
-  const entry = Object.values(zip.files).find((item) => !item.dir && /(?:^|\/)user[_ ]?data.*\.json$/i.test(item.name));
+  const entries = Object.values(zip.files).filter(item => !item.dir && !/(^|\/)__MACOSX\//.test(item.name));
+  const entry = entries.find(item => /(?:^|\/)user[_ ]?data.*\.json$/i.test(item.name));
+  info.zip_txt = entries.some(item => /\.txt$/i.test(item.name)) ? 'yes' : 'no';
+  info.zip_json = entry ? 'tiktok_name' : entries.some(item => /\.json$/i.test(item.name)) ? 'other' : 'none';
+  info.zip_instagram = entries.some(item => /(?:^|\/)(?:your_instagram_activity\/|connections\/followers_and_following\/|instagram_activity\/)/i.test(item.name)) ? 'yes' : 'no';
   if (!entry) throw new Error('В ZIP не найден JSON TikTok. При запросе данных выбери формат JSON, а не TXT.');
   let content;
   try { content = await entry.async('string'); }
@@ -133,20 +180,23 @@ async function readExport(file) {
 async function handleFiles(files) {
   if (state.busy || !files?.length) return;
   state.busy = true; $('zipFileInput').disabled = true; goal('start_analysis');
+  let currentFile, info;
   try {
     const exports = [];
     for (const [index, file] of Array.from(files).entries()) {
-      setUploadStatus(`Читаем файл ${index + 1} из ${files.length}…`); exports.push(await readExport(file));
+      currentFile = file; info = uploadInfo(file);
+      setUploadStatus(`Читаем файл ${index + 1} из ${files.length}…`); exports.push(await readExport(file, info));
     }
     setUploadStatus('Собираем твою историю…'); await new Promise((resolve) => requestAnimationFrame(resolve));
+    if (exports.length > 1) info = { file_type: 'multiple' };
     const merged = DataProviders.merge(exports);
     const report = merged.provider.analyze(merged.data, Number($('yearSelect').value), Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
     report.fileCount = exports.length; showReport(report, false); goal('analysis_success');
     if (exports.length > 1) goal('merge_archives'); $('uploadModal').close();
   } catch (error) {
-    setUploadStatus(error instanceof SyntaxError ? 'Не получилось прочитать JSON. Выбери исходный файл из выгрузки TikTok.' : error.message, true);
     const reason = error?.zipReadFailed ? 'zip' : analysisErrorReason(error);
-    goal('analysis_error', { reason });
+    showUploadError(reason, info, currentFile);
+    goal('analysis_error', { reason, ...info });
     goal('analysis_error_' + reason);
   } finally { state.busy = false; $('zipFileInput').disabled = false; $('zipFileInput').value = ''; }
 }
