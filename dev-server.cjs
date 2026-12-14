@@ -6,6 +6,8 @@ const root = __dirname;
 const allowed = new Set(['index.html', 'analyzer.js', 'providers.js', 'report.js', 'script.js', 'style.css', 'v3.css']);
 allowed.add('article-style.css');
 allowed.add('support.js');
+allowed.add('kinopoisk.js');
+allowed.add('kinopoisk-preview.html');
 for (const entry of fs.readdirSync(path.join(root, 'articles'), { withFileTypes: true })) {
   if (entry.isFile() && entry.name.endsWith('.html')) allowed.add(`articles/${entry.name}`);
 }

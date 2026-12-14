@@ -321,6 +321,7 @@ function showReport(report, demo) {
   <aside class="dashboard-summary"><p class="eyebrow">ТВОЙ ГОД НА ОДНОЙ КАРТОЧКЕ</p><div class="summary-preview">${ReportView.card(state.slides.at(-1))}</div><button class="button dark summary-share" id="shareSummary">↗ Поделиться моими итогами</button><div class="summary-tools"><button class="button light" id="saveSummary">↓ Сохранить картинку</button><button class="button light" id="summaryCopyLink">Ссылка на сервис</button></div><p id="summaryStatus" role="status"></p><button class="text-button" id="openExport">Выбрать слайды для карусели →</button></aside></div>
   <a class="instagram-promo" href="https://inst.viktoor.ru/?utm_source=tiktok&amp;utm_medium=cross_promo&amp;utm_campaign=wrapped_2026" data-instagram-promo="report"><p class="eyebrow">А ЧТО БЫЛО В INSTAGRAM?</p><h3>Смотри, это мы.<br>Твой год в Reels.</h3><p>Лайки, сохранения и друзья, с которыми у вас общая лента мемов.</p><span>Получить мои итоги Instagram</span></a>
   <details class="method"><summary>Как считаются итоги?</summary><p>TikTok передаёт ограниченную историю просмотров. Пропущенные дни оцениваются по средней активности отдельно для каждого дня недели. Для текущего года — до последней даты истории, без будущих дней. Для оценки нужно не менее четырёх недель и 100 просмотров. При объединении архивов одинаковые события удаляются.</p><p>Время в ленте рассчитывается из среднего просмотра в 15 секунд. Заходы разделяются паузами более 30 минут; рекордный заход — интервал между первым и последним просмотром. Лайки на просмотр и рекорды считаются по доступной истории. Ночью считаем период с 00:00 до 05:00 в твоём часовом поясе.</p><p>Лайки, комментарии, поиски, сохранения, эфиры и сообщения фильтруются по выбранному году. Если в архиве есть переписки, собеседник определяется по числу сообщений — тексты переписок не показываются. Твой стиль — развлекательное описание привычек.</p></details><div class="result-ad" id="resultAd"></div>${demo ? '' : coffeeBlock('report')}<div class="return-home"><button class="text-button" id="uploadMore">${demo ? 'Создать мои итоги' : 'Загрузить другие файлы'}</button><button class="text-button" id="backHome">← На главную</button></div>`;
+  mountCinemaExperiment($('mainResults').querySelector('.numbers-panel'), w.totalWatchTimeHours, demo);
   renderSecrets();
   initReportCharts();
   $('toggleNumbers').onclick = () => {
@@ -691,3 +692,55 @@ document.addEventListener('DOMContentLoaded', () => {
   try { const saved = localStorage.getItem('guide-step'); if (saved) steps.forEach((step) => { step.open = step.dataset.step === saved; }); } catch {}
   steps.forEach((step) => step.addEventListener('toggle', () => { if (!step.open) return; steps.forEach((other) => { if (other !== step) other.open = false; }); try { localStorage.setItem('guide-step', step.dataset.step); } catch {} }));
 });
+
+// Homepage placement after the guide. Only enable public links with a registered creative.
+function mountBrowserOffer() {
+  const guide = document.getElementById('guide');
+  if (!guide) return;
+  const local = ['localhost','127.0.0.1'].includes(location.hostname);
+  const erid = '';
+  function observeOnce(element, event) {
+    if (local || !window.IntersectionObserver || !element) return;
+    const observer = new IntersectionObserver(entries => {
+      if (document.hidden || document.querySelector('dialog[open]') ||
+          !entries.some(e => e.isIntersecting && e.intersectionRatio >= .5)) return;
+      observer.disconnect();
+      if (event === 'browser_home_reach' && typeof ym === 'function') {
+        ym(99841001, 'params', { browser_home_reach: 'yes' });
+      }
+      goal(event);
+    }, {threshold:.5});
+    observer.observe(element);
+  }
+  if (!local && !erid) {
+    observeOnce(document.querySelector('.search-description h2'), 'browser_home_reach');
+    return;
+  }
+  const slot = document.createElement('aside');
+  slot.className = 'yb-promo wrap';
+  slot.id = 'browser-offer';
+  slot.innerHTML = `<a class="yb-card" target="_blank" rel="noopener sponsored noreferrer">
+    <svg viewBox="0 0 80 70" aria-hidden="true" fill="none">
+      <g transform="rotate(-9 40 35)">
+        <rect x="4" y="5" width="68" height="50" rx="12" fill="#26202e"/>
+        <path d="M32 18 51 30 32 42Z" fill="#efff52"/>
+        <rect x="19" y="44" width="55" height="20" rx="7" fill="#fff" stroke="#26202e" stroke-width="2"/>
+        <path d="M29 54h16m6 0h12" stroke="#7835ed" stroke-width="4" stroke-linecap="round"/>
+      </g>
+    </svg>
+    <span class="yb-copy"><b>Смотри видео с переводом</b>
+    <span>Яндекс Браузер озвучивает иностранные видео на русском.</span></span>
+    <strong>Скачать Браузер ↗</strong>
+  </a>
+  <div class="yb-meta">Реклама · <a href="https://yandex.ru/company/contacts" target="_blank" rel="noopener">ООО «Яндекс»</a> · ИНН 7736207543</div>`;
+  const link = slot.querySelector('.yb-card');
+  if (!local) {
+    const url = new URL('https://redirect.appmetrica.yandex.com/serve/678670125213172261?partner_id=831050&appmetrica_js_redirect=0&clid=15675714&banerid=1315675715&full=0');
+    url.searchParams.set('erid', erid);
+    link.href = url.href;
+    link.addEventListener('click', () => goal('browser_home_click'));
+  }
+  guide.after(slot);
+  observeOnce(link, 'browser_home_view');
+}
+mountBrowserOffer();

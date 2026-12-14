@@ -101,9 +101,11 @@
     <script defer src="analyzer.js"></script>
     <script defer src="providers.js"></script>
     <script defer src="report.js"></script>
+    <script defer src="kinopoisk.js"></script>
     <script defer src="script.js"></script>
     <!-- Yandex.Metrika counter -->
     <script type="text/javascript">
+      if (!['127.0.0.1', 'localhost'].includes(location.hostname)) {
       (function (m, e, t, r, i, k, a) {
         m[i] =
           m[i] ||
@@ -134,6 +136,7 @@
         trackLinks: true,
         accurateTrackBounce: true,
       });
+      }
     </script>
     <noscript>
       <div>
