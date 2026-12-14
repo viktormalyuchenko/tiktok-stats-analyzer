@@ -1,6 +1,6 @@
 const cinemaCampaign = {
   // Activate only after both creatives are approved and registered.
-  erid: { A: '', B: '' },
+  erid: { A: 'gdfg8798g7fd', B: 'fgh8794f69t98' },
   end: Date.parse('2027-02-01T00:00:00+03:00'),
   code: 'NRSFPTBU49',
   url: 'https://www.kinopoisk.ru/special/new/?type=cpa_kp_45_perf&utm_source=DI&utm_medium=paid_performance&utm_content=goal-KP&utm_campaign=MSCAMP-1257&promocode=NRSFPTBU49&clid=15675745'

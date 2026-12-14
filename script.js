@@ -698,7 +698,7 @@ function mountBrowserOffer() {
   const guide = document.getElementById('guide');
   if (!guide) return;
   const local = ['localhost','127.0.0.1'].includes(location.hostname);
-  const erid = '';
+  const erid = 'sd6f654gdfg4';
   function observeOnce(element, event) {
     if (local || !window.IntersectionObserver || !element) return;
     const observer = new IntersectionObserver(entries => {
