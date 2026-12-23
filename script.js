@@ -62,7 +62,7 @@ document.addEventListener('click', event => {
   goal('coffee_' + link.dataset.coffee + '_click', { variant: coffeeGroup() });
 });
 function coffeeLink(place) {
-  return '<a class="coffee-link" data-open-support data-coffee="' + place + '" href="https://yoomoney.ru/to/410016256312437" target="_blank" rel="noopener noreferrer">' + (coffeeGroup() === 'B' ? '❤️ Поддержать проект' : '☕ Угостить автора кофе') + ' ↗</a>';
+  return '<a class="coffee-link" data-open-support data-coffee="' + place + '" href="https://yoomoney.ru/fundraise/1MBTO4LR7BC.261223" target="_blank" rel="noopener noreferrer">' + (coffeeGroup() === 'B' ? '❤️ Поддержать проект' : '☕ Угостить автора кофе') + ' ↗</a>';
 }
 function coffeeBlock(place) {
   const count = state.report.stats.watchHistory.slideInfo.realVideoCount;
