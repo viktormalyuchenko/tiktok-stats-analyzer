@@ -192,6 +192,7 @@ async function handleFiles(files) {
     const merged = DataProviders.merge(exports);
     const report = merged.provider.analyze(merged.data, Number($('yearSelect').value), Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
     report.fileCount = exports.length; showReport(report, false); goal('analysis_success');
+    document.dispatchEvent(new Event('support:prepare'));
     if (exports.length > 1) goal('merge_archives'); $('uploadModal').close();
   } catch (error) {
     const reason = error?.zipReadFailed ? 'zip' : analysisErrorReason(error);

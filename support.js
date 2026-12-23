@@ -14,7 +14,9 @@
     }
     return group;
   }
-  function showSupport() {
+  let openDialog;
+  function prepare() {
+    if (openDialog || !window.HTMLDialogElement?.prototype.showModal) return;
     const test = variant();
     const button = test === 'A';
     const host = document.createElement('div');
@@ -30,17 +32,22 @@
           background:#f1eff8; color:#282438; cursor:pointer; font:24px/36px Arial; width:36px; padding:0 }
         h2 { margin:26px 42px 6px; font-size:21px; line-height:1.2 }
         p { margin:8px 22px 18px; color:#605c70 }
-        iframe { display:block; max-width:100%; border:0; margin:0 auto 16px }
+        section { position:relative; margin:0 auto 16px; background:white }
+        section::before { content:'Загружаем ЮMoney…'; position:absolute; inset:0; display:grid; place-items:center; color:#605c70 }
+        section.ready::before { display:none }
+        iframe { position:relative; display:block; max-width:100%; border:0; margin:auto; opacity:0; pointer-events:none }
+        .ready iframe { opacity:1; pointer-events:auto }
         .widget { width:min(100vw,476px); background:transparent; box-shadow:none; border-radius:0 }
-        .widget button { position:static; display:block; margin:0 0 8px auto }
-        .widget iframe { margin:0 auto; background:transparent }
-        .widget button { margin-right:8px }
+        .widget button { position:static; display:block; margin:0 8px 8px auto }
+        .widget section { margin:0 8px; border-radius:16px; overflow:hidden }
+        .widget iframe { margin:0 -8px; width:calc(100% + 16px); max-width:none }
       </style>
       <dialog ${button ? 'aria-labelledby="title"' : 'class="widget" aria-label="Поддержать проект"'}>
         <button aria-label="Закрыть">×</button>
         ${button ? '<h2 id="title">Поддержать проект</h2><p>Угости автора кофе за 50 ₽. Это разовый перевод через ЮMoney.</p>' : ''}
-        <iframe title="Поддержка через ЮMoney" allowtransparency="true" width="${button ? 256 : 476}" height="${button ? 50 : 480}"
+        <section><iframe title="Поддержка через ЮMoney" width="${button ? 256 : 476}" height="${button ? 50 : 480}"
           src="https://yoomoney.ru/quickpay/fundraise/${button ? 'button?billNumber=1LUE8M64OO6.261203' : 'widget?billNumber=1MBTO4LR7BC.261223'}&amp;"></iframe>
+        </section>
       </dialog>`;
     const dialog = root.querySelector('dialog');
     root.querySelector('button').onclick = () => dialog.close();
@@ -48,15 +55,43 @@
       const r = dialog.getBoundingClientRect();
       if (e.target === dialog && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) dialog.close();
     };
-    dialog.onclose = () => host.remove();
-    document.body.append(host);
-    dialog.showModal();
-    if (!preview && typeof window.ym === 'function') {
-      for (const name of ['open_support', 'support_method']) {
+    const frame = root.querySelector('iframe');
+    let loaded = false;
+    let interacted = false;
+    function track(name) {
+      if (!preview && typeof window.ym === 'function') {
         window.ym(99841001, 'reachGoal', name, { ui_version:'2026-v3', support_widget_v1:test, provider:'yoomoney', action:'show_widget' });
       }
     }
+    frame.addEventListener('load', () => {
+      loaded = true;
+      frame.parentElement.classList.add('ready');
+      if (dialog.open) track('donate_widget_loaded');
+    }, { once:true });
+    function checkFocus() {
+      if (dialog.open && loaded && !interacted && root.activeElement === frame) {
+        interacted = true;
+        track('donate_widget_interaction');
+      }
+    }
+    frame.addEventListener('focus', checkFocus);
+    window.addEventListener('blur', () => setTimeout(checkFocus, 0));
+    dialog.onclose = () => track('donate_widget_close');
+    openDialog = () => {
+      if (dialog.open) return;
+      interacted = false;
+      dialog.showModal();
+      track('open_support');
+      track('support_method');
+      if (loaded) track('donate_widget_loaded');
+    };
+    document.body.append(host);
   }
+  document.addEventListener('support:prepare', prepare, { once:true });
+  document.addEventListener('pointerover', e => {
+    if (!openDialog && e.target.closest('a[data-open-support]')) prepare();
+  });
+  function showSupport() { prepare(); openDialog?.(); }
   document.addEventListener('click', event => {
     if (!event.target.closest('a[data-open-support]') || !window.HTMLDialogElement?.prototype.showModal) return;
     event.preventDefault();
