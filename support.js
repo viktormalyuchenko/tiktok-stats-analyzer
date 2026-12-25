@@ -57,6 +57,7 @@
     const frame = root.querySelector('iframe');
     let loaded = false;
     let interacted = false;
+    let reportGroup;
     function track(name) {
       if (!preview && typeof window.ym === 'function') {
         window.ym(99841001, 'reachGoal', name, { ui_version:'2026-v3', [experiment]:test, provider:'yoomoney', action:'show_widget' });
@@ -71,13 +72,17 @@
       if (dialog.open && loaded && !interacted && root.activeElement === frame) {
         interacted = true;
         track('donate_widget_interaction');
+        if (reportGroup && !preview && typeof window.ym === 'function') {
+          window.ym(99841001, 'reachGoal', 'fund_report_interaction', { fund_report_v1:reportGroup, [experiment]:test });
+        }
       }
     }
     frame.addEventListener('focus', checkFocus);
     window.addEventListener('blur', () => setTimeout(checkFocus, 0));
     dialog.onclose = () => track('donate_widget_close');
-    openDialog = () => {
+    openDialog = group => {
       if (dialog.open) return;
+      reportGroup = group;
       interacted = false;
       dialog.showModal();
       track('open_support');
@@ -90,11 +95,11 @@
   document.addEventListener('pointerover', e => {
     if (!openDialog && e.target.closest('a[data-open-support]')) prepare();
   });
-  function showSupport() { prepare(); openDialog?.(); }
+  function showSupport(group) { prepare(); openDialog?.(group); }
   document.addEventListener('click', event => {
     if (!event.target.closest('a[data-open-support]') || !window.HTMLDialogElement?.prototype.showModal) return;
     event.preventDefault();
-    showSupport();
+    showSupport(event.target.closest('a[data-open-support]').dataset.fund);
   });
   if (valid(preview)) showSupport();
 })();

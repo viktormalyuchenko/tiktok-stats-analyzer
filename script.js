@@ -48,6 +48,7 @@ function coffeeView(link) {
     ym(counter, 'params', { coffee_v1: coffeeGroup(), ['coffee_v1_' + place]: coffeeGroup() });
   }
   goal('coffee_' + place + '_view', { variant: coffeeGroup() });
+  if (link.dataset.fund) goal('fund_report_view', { fund_report_v1:link.dataset.fund });
 }
 function observeCoffee() {
   coffeeObserver?.disconnect();
@@ -64,6 +65,35 @@ document.addEventListener('click', event => {
 function coffeeLink(place) {
   return '<a class="coffee-link" data-open-support data-coffee="' + place + '" href="https://yoomoney.ru/fundraise/1MBTO4LR7BC.261223" target="_blank" rel="noopener noreferrer">' + (coffeeGroup() === 'B' ? '❤️ Поддержать проект' : '☕ Угостить автора кофе') + ' ↗</a>';
 }
+const reportFundBill = '1MBTO4LR7BC.261223';
+function mountReportFund() {
+  const link = document.querySelector('a[data-coffee="report"]');
+  if (!link || !reportFundBill) return;
+  const group = experimentGroup('fund_report_v1');
+  link.dataset.fund = group;
+  if (group === 'A') return;
+  const box = link.closest('.coffee-box');
+  box.classList.add('report-fund');
+  box.querySelector('strong').textContent = 'На развитие итогов TikTok';
+  box.querySelector('p').textContent = 'Я Виктор, автор проекта. Если тебе понравились итоги, можешь поддержать сервис разовым переводом через ЮMoney.';
+  const frame = document.createElement('iframe');
+  frame.title = 'Сбор на развитие проекта через ЮMoney';
+  frame.loading = 'lazy';
+  frame.dataset.coffee = 'report';
+  frame.dataset.fund = group;
+  frame.src = 'https://yoomoney.ru/quickpay/fundraise/widget?billNumber=' + encodeURIComponent(reportFundBill);
+  link.replaceWith(frame);
+}
+const fundFocus = new WeakSet();
+function checkFundFocus() {
+  const frame = document.activeElement;
+  if (!frame?.matches('iframe[data-fund]') || fundFocus.has(frame)) return;
+  fundFocus.add(frame);
+  coffeeView(frame);
+  goal('fund_report_interaction', { fund_report_v1:frame.dataset.fund });
+}
+window.addEventListener('blur', () => setTimeout(checkFundFocus, 0));
+document.addEventListener('focusin', checkFundFocus);
 function coffeeBlock(place) {
   const count = state.report.stats.watchHistory.slideInfo.realVideoCount;
   const title = count ? 'В твоей истории ' + count.toLocaleString('ru-RU') + ' ' +
@@ -362,6 +392,7 @@ function showReport(report, demo) {
     catch { $('summaryStatus').textContent = 'Ссылка: https://tiktok.viktoor.ru/'; }
   };
   $('playReport').onclick = startStory; $('openExport').onclick = openExport;
+  if (!demo) mountReportFund();
   observeCoffee();
   $('saveSummary').onclick = async () => {
     const button = $('saveSummary'); button.disabled = true;
