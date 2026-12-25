@@ -15,11 +15,34 @@
     }
     return group;
   }
+  const billFor = test => test === 'A' ? '1LUE8M64OO6.261203' : '1MD9CAFH62A.261226';
+  window.mountFinalSupport = (box, feedback) => {
+    const test = variant();
+    const frame = document.createElement('iframe');
+    frame.title = 'Поддержать автора через ЮMoney';
+    frame.width = 256;
+    frame.height = 50;
+    frame.src = 'https://yoomoney.ru/quickpay/fundraise/button?billNumber=' + billFor(test);
+    function track(action) {
+      if (feedback[action] || !frame.isConnected || !frame.closest('dialog[open]')) return;
+      feedback[action] = true;
+      if (typeof window.ym === 'function') window.ym(99841001, 'reachGoal', 'donate_final_' + action,
+        { [experiment]:test, provider:'yoomoney', source:'story_feedback' });
+    }
+    frame.addEventListener('load', () => {
+      box.classList.add('ready');
+      track('loaded');
+    }, {once:true});
+    frame.addEventListener('focus', () => track('interaction'));
+    box.append(frame);
+    track('view');
+    return () => track('interaction');
+  };
   let openDialog;
   function prepare() {
     if (openDialog || !window.HTMLDialogElement?.prototype.showModal) return;
     const test = variant();
-    const bill = test === 'A' ? '1LUE8M64OO6.261203' : '1MD9CAFH62A.261226';
+    const bill = billFor(test);
     const host = document.createElement('div');
     const root = host.attachShadow({ mode: 'open' });
     root.innerHTML = `

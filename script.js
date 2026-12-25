@@ -103,40 +103,15 @@ function coffeeBlock(place) {
 }
 function askForCoffee() {
   if (state.demo || coffeeAsked || $('secretShareConfirmation')?.hidden === false && $('shareDialog').open) return;
-  const key = 'feedback-after-save-v1';
+  const key = 'coffee-after-save-v2';
   try { if (sessionStorage.getItem(key)) return; } catch {}
   const dialog = document.createElement('dialog');
   dialog.className = 'coffee-dialog';
   dialog.setAttribute('aria-labelledby', 'coffee-save');
-  dialog.innerHTML = `<div class="coffee-box" aria-live="polite"><div>
-    <strong id="coffee-save">Как тебе итоги?</strong>
-    <div class="feedback-options">
-      <button data-rating="great">😍<span>Очень</span></button>
-      <button data-rating="ok">🙂<span>Нормально</span></button>
-      <button data-rating="poor">😐<span>Не особо</span></button>
-    </div></div></div><form method="dialog"><button class="text-button">Пропустить</button></form>`;
-  const dismiss = dialog.querySelector('form button');
-  dialog.querySelector('.feedback-options').addEventListener('click', event => {
-    const rating = event.target.closest('[data-rating]')?.dataset.rating;
-    if (!rating) return;
-    goal('feedback_' + rating);
-    if (rating === 'great') {
-      dialog.querySelector('.coffee-box').outerHTML = coffeeBlock('save');
-      dialog.querySelector('#coffee-save').textContent = 'Рад, что тебе понравилось!';
-      dialog.querySelector('p').textContent = 'Можешь сказать спасибо автору разовым переводом через ЮMoney.';
-      dismiss.textContent = 'Не сейчас';
-      dialog.querySelector('a').focus();
-      observeCoffee();
-    } else {
-      dialog.querySelector('.coffee-box').innerHTML = '<div><strong id="coffee-save">Спасибо за ответ!</strong></div>';
-      dismiss.textContent = 'Закрыть';
-      dismiss.focus();
-    }
-  });
+  dialog.innerHTML = coffeeBlock('save') + '<form method="dialog"><button class="text-button">Не сейчас</button></form>';
   document.body.append(dialog);
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
   dialog.showModal();
-  goal('feedback_view');
   coffeeAsked = true;
   try { sessionStorage.setItem(key, '1'); } catch {}
   observeCoffee();
@@ -349,6 +324,7 @@ function unlockSecrets() {
   $('shareDialog').close(); renderSecrets(); $('secretsTitle').focus({ preventScroll: true }); $('secretAchievements').scrollIntoView({ behavior: 'smooth', block: 'start' }); reportGoal('secrets_unlocked', { confirmation: 'self_reported' });
 }
 function showReport(report, demo) {
+  state.feedback = {};
   coffeeSeen.clear();
   state.report = report; state.demo = demo; state.storyFinalReached = false; state.hideName = false; state.hiddenSearches = new Set();
   secretsObserver?.disconnect(); secretsViewSent = false;
@@ -454,6 +430,41 @@ function tickStory(now) {
   }
   state.timer = requestAnimationFrame(tickStory);
 }
+const feedbackReasons = { stats:'Больше цифр', design:'Оформление', accuracy:'Точность', other:'Другое' };
+function renderFinalFeedback() {
+  const feedback = state.feedback;
+  const panel = $('finalFeedback');
+  const record = name => goal('feedback_' + name, { source:'story_final' });
+  if (!feedback.seen) { feedback.seen = true; record('view'); }
+  if (!feedback.rating) {
+    panel.innerHTML = '<strong>Как тебе твои итоги?</strong><div class="feedback-options"><button data-rating="great">😍 Очень</button><button data-rating="ok">🙂 Нормально</button><button data-rating="poor">😐 Не особо</button></div>';
+  } else if (feedback.rating === 'great') {
+    panel.innerHTML = '<strong>Рад, что тебе понравилось ❤️</strong><small>Поддержать автора через ЮMoney</small><div class="final-payment"></div>';
+    if (window.mountFinalSupport) {
+      feedback.onFocus = window.mountFinalSupport(panel.querySelector('.final-payment'), feedback);
+    } else panel.querySelector('.final-payment').innerHTML = coffeeLink('final');
+  } else if (feedback.rating === 'poor' && !feedback.reason) {
+    panel.innerHTML = '<strong>Что стоит улучшить?</strong><div class="feedback-options reasons">' +
+      Object.entries(feedbackReasons).map(([key,label]) => '<button data-reason="' + key + '">' + label + '</button>').join('') + '</div>';
+  } else {
+    panel.innerHTML = '<strong>Спасибо за ответ!</strong>';
+  }
+  panel.onclick = event => {
+    const choice = event.target.closest('button');
+    if (!choice) return;
+    if (choice.dataset.rating && !feedback.rating) {
+      feedback.rating = choice.dataset.rating;
+      record(feedback.rating);
+    } else if (choice.dataset.reason && !feedback.reason) {
+      feedback.reason = choice.dataset.reason;
+      record('reason_' + feedback.reason);
+    } else return;
+    renderFinalFeedback();
+  };
+}
+window.addEventListener('blur', () => setTimeout(() => {
+  if (document.activeElement?.matches('#finalFeedback iframe')) state.feedback?.onFocus?.();
+}, 0));
 function renderStory() {
   clearStoryTimer(); (state.entryAnimations || []).forEach((animation) => animation.cancel());
   state.elapsed = 0; state.tickStart = null; state.entryAnimations = []; state.counters = []; state.contentStartedAt = performance.now();
@@ -469,7 +480,10 @@ function renderStory() {
   if (!finale) { finale = document.createElement('div'); finale.id = 'storyFinaleActions'; finale.className = 'story-finale-actions'; $('storyDialog').appendChild(finale); }
   finale.hidden = slide.kind !== 'summary';
   finale.innerHTML = slide.kind === 'summary' ? `${state.demo ? '<button class="button primary" id="finaleOwnReport">Создать мои итоги</button>' : '<button class="button primary" id="finaleShare">Поделиться моими итогами ↗</button>'}<button class="text-button" id="finaleReplay">↻ Посмотреть ещё раз</button><button class="text-button" id="finaleReport">Вернуться к статистике →</button>` : '';
-  if (slide.kind === 'summary' && !state.demo) { $('finaleShare').insertAdjacentHTML('afterend', coffeeLink('final')); observeCoffee(); }
+  if (slide.kind === 'summary' && !state.demo) {
+    $('finaleShare').insertAdjacentHTML('afterend', '<section id="finalFeedback" aria-live="polite"></section>');
+    renderFinalFeedback();
+  }
   if (slide.kind === 'summary') { if (!state.storyFinalReached) { reportGoal('recap_final'); state.storyFinalReached = true; } if (state.demo) $('finaleOwnReport').onclick = () => startOwnReport('demo_finale'); else $('finaleShare').onclick = () => { setStoryPaused(true); openShare(slide); }; $('finaleReplay').onclick = startStory; $('finaleReport').onclick = closeStory; }
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const card = $('storyStage').firstElementChild;
@@ -687,7 +701,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('storyDialog').onkeydown = (event) => {
     if (event.key === 'ArrowRight') { event.preventDefault(); moveStory(1); }
     if (event.key === 'ArrowLeft') { event.preventDefault(); moveStory(-1); }
-    if (event.code === 'Space' && !event.target.closest('input, textarea, select, [contenteditable="true"]')) {
+    if (event.code === 'Space' && !event.target.closest('input, textarea, select, button, a, [contenteditable="true"]')) {
       event.preventDefault();
       if (!event.repeat) setStoryPaused(!state.paused);
     }
