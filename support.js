@@ -2,9 +2,7 @@
   const preview = ['localhost', '127.0.0.1'].includes(location.hostname)
     ? new URLSearchParams(location.search).get('donate') : null;
   const valid = value => value === 'A' || value === 'B';
-  // Set only after verifying a separate YooMoney button with no preset amount.
-  const freeAmountBill = '1MD8A5OUVPV.261225';
-  const experiment = freeAmountBill ? 'support_amount_v1' : 'support_widget_v1';
+  const experiment = 'support_amount_v2';
   let group;
   function variant() {
     if (valid(preview)) return preview;
@@ -21,16 +19,12 @@
   function prepare() {
     if (openDialog || !window.HTMLDialogElement?.prototype.showModal) return;
     const test = variant();
-    const button = test === 'A' || Boolean(freeAmountBill);
-    const bill = test === 'A' ? '1LUE8M64OO6.261203' : freeAmountBill || '1MBTO4LR7BC.261223';
-    const description = freeAmountBill
-      ? 'Я сделал этот сервис бесплатным. Если тебе понравились итоги, можешь поддержать его развитие.'
-      : 'Угости автора кофе за 50 ₽. Это разовый перевод через ЮMoney.';
+    const bill = test === 'A' ? '1LUE8M64OO6.261203' : '1MD9CAFH62A.261226';
     const host = document.createElement('div');
     const root = host.attachShadow({ mode: 'open' });
     root.innerHTML = `
       <style>
-        dialog { box-sizing:border-box; width:min(calc(100vw - 16px),${button ? 378 : 524}px);
+        dialog { box-sizing:border-box; width:min(calc(100vw - 16px),378px);
           max-width:none; max-height:94dvh; padding:0; border:0; border-radius:24px;
           background:white; color:#19182a; font:15px/1.45 system-ui,sans-serif;
           text-align:center; box-shadow:0 16px 80px #0003; }
@@ -44,16 +38,14 @@
         section.ready::before { display:none }
         iframe { position:relative; display:block; max-width:100%; border:0; margin:auto; opacity:0; pointer-events:none }
         .ready iframe { opacity:1; pointer-events:auto }
-        .widget { width:min(100vw,476px); background:transparent; box-shadow:none; border-radius:0 }
-        .widget button { position:static; display:block; margin:0 8px 8px auto }
-        .widget section { margin:0 8px; border-radius:16px; overflow:hidden }
-        .widget iframe { margin:0 -8px; width:calc(100% + 16px); max-width:none }
       </style>
-      <dialog ${button ? 'aria-labelledby="title"' : 'class="widget" aria-label="Поддержать проект"'}>
+      <dialog aria-labelledby="title">
         <button aria-label="Закрыть">×</button>
-        ${button ? '<h2 id="title">Спасибо, что провёл этот год с нами ❤️</h2><p>' + description + '</p>' : ''}
-        <section><iframe title="Поддержка через ЮMoney" width="${button ? (test === 'A' ? 256 : 155) : 476}" height="${button ? 50 : 480}"
-          src="https://yoomoney.ru/quickpay/fundraise/${button ? 'button' : 'widget'}?billNumber=${encodeURIComponent(bill)}&amp;"></iframe>
+        <h2 id="title">Спасибо за поддержку ❤️</h2>
+        <p>Я Виктор, автор проекта. Твоя поддержка помогает мне развивать бесплатные итоги TikTok.</p>
+        <p>Разовый перевод на сайте ЮMoney. Данные карты мне не передаются.</p>
+        <section><iframe title="Поддержка через ЮMoney" width="256" height="50"
+          src="https://yoomoney.ru/quickpay/fundraise/button?billNumber=${bill}&amp;"></iframe>
         </section>
       </dialog>`;
     const dialog = root.querySelector('dialog');

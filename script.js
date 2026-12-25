@@ -69,19 +69,44 @@ function coffeeBlock(place) {
   const title = count ? 'В твоей истории ' + count.toLocaleString('ru-RU') + ' ' +
     ({ one: 'просмотр', few: 'просмотра', many: 'просмотров' }[new Intl.PluralRules('ru').select(count)] || 'просмотров') + '!' : 'Как тебе итоги за ' + state.report.year + ' год?';
   return '<div class="coffee-box ym-hide-content"><div><strong id="coffee-' + place + '">' + title +
-    '</strong><p>' + (coffeeGroup() === 'B' ? 'Сервис бесплатный. Если тебе понравились итоги, поддержи проект. Даже 50 ₽ будет приятно ❤️' : 'Я собрал всё это в одну историю. Если понравилось, можешь угостить меня кофе.') + '</p></div>' + coffeeLink(place) + '</div>';
+    '</strong><p>Если тебе понравились итоги, можешь поддержать автора проекта ❤️</p></div>' + coffeeLink(place) + '</div>';
 }
 function askForCoffee() {
   if (state.demo || coffeeAsked || $('secretShareConfirmation')?.hidden === false && $('shareDialog').open) return;
-  const key = 'coffee-after-save-v1';
+  const key = 'feedback-after-save-v1';
   try { if (sessionStorage.getItem(key)) return; } catch {}
   const dialog = document.createElement('dialog');
   dialog.className = 'coffee-dialog';
   dialog.setAttribute('aria-labelledby', 'coffee-save');
-  dialog.innerHTML = coffeeBlock('save') + '<form method="dialog"><button class="text-button">Не сейчас</button></form>';
+  dialog.innerHTML = `<div class="coffee-box" aria-live="polite"><div>
+    <strong id="coffee-save">Как тебе итоги?</strong>
+    <div class="feedback-options">
+      <button data-rating="great">😍<span>Очень</span></button>
+      <button data-rating="ok">🙂<span>Нормально</span></button>
+      <button data-rating="poor">😐<span>Не особо</span></button>
+    </div></div></div><form method="dialog"><button class="text-button">Пропустить</button></form>`;
+  const dismiss = dialog.querySelector('form button');
+  dialog.querySelector('.feedback-options').addEventListener('click', event => {
+    const rating = event.target.closest('[data-rating]')?.dataset.rating;
+    if (!rating) return;
+    goal('feedback_' + rating);
+    if (rating === 'great') {
+      dialog.querySelector('.coffee-box').outerHTML = coffeeBlock('save');
+      dialog.querySelector('#coffee-save').textContent = 'Рад, что тебе понравилось!';
+      dialog.querySelector('p').textContent = 'Можешь сказать спасибо автору разовым переводом через ЮMoney.';
+      dismiss.textContent = 'Не сейчас';
+      dialog.querySelector('a').focus();
+      observeCoffee();
+    } else {
+      dialog.querySelector('.coffee-box').innerHTML = '<div><strong id="coffee-save">Спасибо за ответ!</strong></div>';
+      dismiss.textContent = 'Закрыть';
+      dismiss.focus();
+    }
+  });
   document.body.append(dialog);
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
   dialog.showModal();
+  goal('feedback_view');
   coffeeAsked = true;
   try { sessionStorage.setItem(key, '1'); } catch {}
   observeCoffee();
