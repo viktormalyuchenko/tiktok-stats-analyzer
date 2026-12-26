@@ -96,6 +96,16 @@ html.overlay-open,body.overlay-open{height:100dvh;overflow:hidden!important;over
 .final-payment{height:50px;position:relative;display:grid;place-items:center}
 .final-payment:not(.ready)::before{content:'Загружаем ЮMoney…';position:absolute;font-size:12px}
 .final-payment iframe{position:relative;max-width:100%;border:none}
+.final-pitch{display:flex;align-items:center;gap:10px;text-align:left;max-width:350px;margin:0 auto 6px}
+.final-pitch img,.final-pitch b{flex:none;border-radius:50%;object-fit:cover;object-position:center 25%;width:46px;height:46px}
+.final-pitch b{display:grid;place-items:center;background:#e9fa49;font-size:24px}
+.final-pitch span{display:block;font-size:12px;line-height:1.25;margin-top:2px}
+#finalFeedback .final-payment+small{margin:1px 0 0;font-size:11px}
+@media(max-height:680px){.story-finale:has(.final-pitch) .card-main{top:calc(50% - 94px);scale:.83}}
+@media(max-height:610px) and (max-width:559px){
+  .story-finale:has(.final-pitch) .card-main{scale:.75}
+  #finalFeedback:has(.final-pitch){padding-block:5px}
+}
 .story-finale:has(#finalFeedback) .card-main{top:calc(50% - 70px)}
 @media(max-height:810px){
 .story-finale:has(#finalFeedback) .card-main{top:calc(50% - 78px)}

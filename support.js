@@ -1,33 +1,42 @@
 (() => {
   const preview = ['localhost', '127.0.0.1'].includes(location.hostname)
     ? new URLSearchParams(location.search).get('donate') : null;
-  const valid = value => value === 'A' || value === 'B';
-  const experiment = 'support_amount_v2';
-  let group;
-  function variant() {
-    if (valid(preview)) return preview;
-    if (group) return group;
-    const key = experiment;
-    try { group = localStorage.getItem(key); } catch {}
-    if (!valid(group)) {
-      group = Math.random() < .5 ? 'A' : 'B';
-      try { localStorage.setItem(key, group); } catch {}
-    }
-    return group;
+  const bills = { '10':'1MD9CAFH62A.261226', '50':'1LUE8M64OO6.261203', free:'1MD8A5OUVPV.261225' };
+  function assign(key, options, override) {
+    if (options.includes(override)) return override;
+    try {
+      const saved = localStorage.getItem(key);
+      if (options.includes(saved)) return saved;
+    } catch {}
+    const choice = options[Math.floor(Math.random() * options.length)];
+    try { localStorage.setItem(key, choice); } catch {}
+    return choice;
   }
-  const billFor = test => test === 'A' ? '1LUE8M64OO6.261203' : '1MD9CAFH62A.261226';
+  const copy = assign('support_copy_v1', ['project','author'], preview);
+  const amount = assign('support_amount_v3', Object.keys(bills), preview && new URLSearchParams(location.search).get('amount'));
+  const bill = bills[amount];
+  const width = amount === 'free' ? 155 : 256;
+  const params = { support_copy_v1:copy, support_amount_v3:amount, support_test_v1:copy + '_' + amount };
+  const pitch = copy === 'author'
+    ? '<img src="/images/viktor.png" alt="" width="46" height="46"><div><strong>Привет, я Виктор 👋</strong><span>Я сделал эти итоги в свободное время. Рад, что тебе понравилось!</span></div>'
+    : '<b aria-hidden="true">♥</b><div><strong>Итоги TikTok и в 2027-м</strong><span>Помоги сохранить сервис бесплатным и добавить новые разделы.</span></div>';
+  function testGoal(action, source) {
+    if (!preview && typeof window.ym === 'function')
+      window.ym(99841001, 'reachGoal', 'donate_test_' + action, { ...params, support_place:source });
+  }
   window.mountFinalSupport = (box, feedback) => {
-    const test = variant();
+    box.parentElement.querySelector('.final-pitch').innerHTML = pitch;
     const frame = document.createElement('iframe');
     frame.title = 'Поддержать автора через ЮMoney';
-    frame.width = 256;
+    frame.width = width;
     frame.height = 50;
-    frame.src = 'https://yoomoney.ru/quickpay/fundraise/button?billNumber=' + billFor(test);
+    frame.src = 'https://yoomoney.ru/quickpay/fundraise/button?billNumber=' + bill;
     function track(action) {
       if (feedback[action] || !frame.isConnected || !frame.closest('dialog[open]')) return;
       feedback[action] = true;
-      if (typeof window.ym === 'function') window.ym(99841001, 'reachGoal', 'donate_final_' + action,
-        { [experiment]:test, provider:'yoomoney', source:'story_feedback' });
+      testGoal(action, 'final');
+      if (!preview && typeof window.ym === 'function') window.ym(99841001, 'reachGoal', 'donate_final_' + action,
+        { ...params, provider:'yoomoney', source:'story_feedback' });
     }
     frame.addEventListener('load', () => {
       box.classList.add('ready');
@@ -41,8 +50,6 @@
   let openDialog;
   function prepare() {
     if (openDialog || !window.HTMLDialogElement?.prototype.showModal) return;
-    const test = variant();
-    const bill = billFor(test);
     const host = document.createElement('div');
     const root = host.attachShadow({ mode: 'open' });
     root.innerHTML = `
@@ -54,7 +61,10 @@
         dialog::backdrop { background:#131123a8; backdrop-filter:blur(5px) }
         button { position:absolute; top:12px; right:12px; border:0; border-radius:50%;
           background:#f1eff8; color:#282438; cursor:pointer; font:24px/36px Arial; width:36px; padding:0 }
-        h2 { margin:26px 42px 6px; font-size:21px; line-height:1.2 }
+        .pitch { display:flex; align-items:center; gap:12px; margin:48px 20px 12px; text-align:left }
+        .pitch img,.pitch b {flex:none; width:52px; height:52px; object-fit:cover; object-position:center 25%; border-radius:50%}
+        .pitch b {display:grid;place-items:center;background:#e9fa49;font-size:26px}
+        .pitch strong {display:block;font-size:17px}
         p { margin:8px 22px 18px; color:#605c70 }
         section { position:relative; margin:0 auto 16px; background:white }
         section::before { content:'Загружаем ЮMoney…'; position:absolute; inset:0; display:grid; place-items:center; color:#605c70 }
@@ -64,10 +74,9 @@
       </style>
       <dialog aria-labelledby="title">
         <button aria-label="Закрыть">×</button>
-        <h2 id="title">Спасибо за поддержку ❤️</h2>
-        <p>Я Виктор, автор проекта. Твоя поддержка помогает мне развивать бесплатные итоги TikTok.</p>
+        <div class="pitch" id="title">${pitch}</div>
         <p>Разовый перевод на сайте ЮMoney. Данные карты мне не передаются.</p>
-        <section><iframe title="Поддержка через ЮMoney" width="256" height="50"
+        <section><iframe title="Поддержка через ЮMoney" width="${width}" height="50"
           src="https://yoomoney.ru/quickpay/fundraise/button?billNumber=${bill}&amp;"></iframe>
         </section>
       </dialog>`;
@@ -83,7 +92,10 @@
     let reportGroup;
     function track(name) {
       if (!preview && typeof window.ym === 'function') {
-        window.ym(99841001, 'reachGoal', name, { ui_version:'2026-v3', [experiment]:test, provider:'yoomoney', action:'show_widget' });
+        window.ym(99841001, 'reachGoal', name, { ui_version:'2026-v3', ...params, provider:'yoomoney', action:'show_widget' });
+        if (name === 'open_support') testGoal('view','modal');
+        if (name === 'donate_widget_loaded') testGoal('loaded','modal');
+        if (name === 'donate_widget_interaction') testGoal('interaction','modal');
       }
     }
     frame.addEventListener('load', () => {
@@ -96,7 +108,7 @@
         interacted = true;
         track('donate_widget_interaction');
         if (reportGroup && !preview && typeof window.ym === 'function') {
-          window.ym(99841001, 'reachGoal', 'fund_report_interaction', { fund_report_v1:reportGroup, [experiment]:test });
+          window.ym(99841001, 'reachGoal', 'fund_report_interaction', { fund_report_v1:reportGroup, ...params });
         }
       }
     }
@@ -124,5 +136,5 @@
     event.preventDefault();
     showSupport(event.target.closest('a[data-open-support]').dataset.fund);
   });
-  if (valid(preview)) showSupport();
+  if (['author','project'].includes(preview)) showSupport();
 })();

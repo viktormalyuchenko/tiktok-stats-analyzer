@@ -134,6 +134,8 @@ function showGuide() { goal('view_guide'); $('uploadModal').close(); if (!$('gui
 function refreshSlides() { state.slides = ReportView.build(state.report, { hideName: state.hideName, hiddenSearches: state.hiddenSearches }); }
 function analysisErrorReason(error) {
   const message = error?.message || '';
+  if (message === 'Слишком большой объём TXT') return 'txt_size';
+  if (message === 'Неизвестная структура TXT') return 'txt_schema';
   if (error instanceof SyntaxError) return 'invalid_json';
   if (/^Архив больше/.test(message)) return 'too_large';
   if (/^Выбери файл ZIP/.test(message)) return 'format';
@@ -157,7 +159,9 @@ function showUploadError(reason, info, file) {
     format: ['Этот формат не подходит', 'Выбери ZIP из TikTok или файл user_data.json из него.'],
     zip: ['Не удалось открыть ZIP', 'Скачай архив заново или распакуй его и выбери user_data.json.'],
     invalid_json: ['Не удалось прочитать JSON', 'Скачай выгрузку заново и выбери исходный ZIP или JSON.'],
-    missing_json: ['Не нашли данные TikTok в ZIP', 'Проверь, что это выгрузка TikTok в формате JSON.'],
+    missing_json: ['Не нашли данные TikTok в ZIP', 'Нужен исходный архив TikTok с данными JSON или TXT.'],
+    txt_schema: ['Не удалось распознать разделы TXT', 'Выбери исходный ZIP из TikTok. Если формат отличается, запроси выгрузку JSON.', 'guide'],
+    txt_size: ['Слишком большой объём TXT', 'После распаковки разделы превышают 100 МБ. Запроси меньше разделов или выбери JSON.'],
     schema: ['Не узнаём структуру файла', 'Выбери исходный ZIP или user_data.json из выгрузки TikTok.'],
     no_activity: ['Нет активности за выбранный год', 'Выбери другой год и загрузи файл ещё раз. Если год верный, запроси выгрузку со всеми разделами.', 'year'],
     merge: ['Архивы не подходят друг другу', 'Выбери файлы одного аккаунта TikTok.'],
@@ -170,8 +174,8 @@ function showUploadError(reason, info, file) {
     message = ['Похоже, это архив Instagram', 'Для него есть отдельный сервис. Там нужно будет выбрать файл заново.', 'instagram'];
   else if (reason === 'missing_json' && info.zip_json === 'other')
     message = ['В ZIP есть JSON с другим именем', 'Распакуй архив и выбери JSON с данными TikTok отдельно.'];
-  else if (info.file_type === 'txt' || (reason === 'missing_json' && info.zip_txt === 'yes'))
-    message = ['Найден TXT, а нужен JSON', 'Запроси данные в TikTok заново. В пункте «Формат файла» выбери JSON, затем нажми «Выбрать все» и «Запросить данные».', 'guide'];
+  else if (info.file_type === 'txt')
+    message = ['Выбери ZIP целиком', 'Для TXT нужны папки исходной выгрузки. Загрузи ZIP из TikTok без распаковки.'];
   const [title, detail, action] = message;
   setUploadStatus('', true);
   const box = $('uploadStatus'), heading = document.createElement('strong');
@@ -201,7 +205,11 @@ async function readExport(file, info) {
   info.zip_txt = entries.some(item => /\.txt$/i.test(item.name)) ? 'yes' : 'no';
   info.zip_json = entry ? 'tiktok_name' : entries.some(item => /\.json$/i.test(item.name)) ? 'other' : 'none';
   info.zip_instagram = entries.some(item => /(?:^|\/)(?:your_instagram_activity\/|connections\/followers_and_following\/|instagram_activity\/)/i.test(item.name)) ? 'yes' : 'no';
-  if (!entry) throw new Error('В ZIP не найден JSON TikTok. При запросе данных выбери формат JSON, а не TXT.');
+  if (!entry && info.zip_txt === 'yes' && info.zip_instagram === 'no') {
+    info.export_format = 'txt';
+    return TikTokText.read(entries);
+  }
+  if (!entry) throw new Error('В ZIP не найден экспорт TikTok.');
   let content;
   try { content = await entry.async('string'); }
   catch (error) { throw Object.assign(error, { zipReadFailed: true }); }
@@ -210,18 +218,21 @@ async function readExport(file, info) {
 async function handleFiles(files) {
   if (state.busy || !files?.length) return;
   state.busy = true; $('zipFileInput').disabled = true; goal('start_analysis');
-  let currentFile, info;
+  let currentFile, info, hasTxt = false;
   try {
     const exports = [];
     for (const [index, file] of Array.from(files).entries()) {
       currentFile = file; info = uploadInfo(file);
-      setUploadStatus(`Читаем файл ${index + 1} из ${files.length}…`); exports.push(await readExport(file, info));
+      setUploadStatus(`Читаем файл ${index + 1} из ${files.length}…`);
+      try { exports.push(await readExport(file, info)); }
+      finally { if (info.export_format === 'txt') hasTxt = true; }
     }
     setUploadStatus('Собираем твою историю…'); await new Promise((resolve) => requestAnimationFrame(resolve));
     if (exports.length > 1) info = { file_type: 'multiple' };
     const merged = DataProviders.merge(exports);
     const report = merged.provider.analyze(merged.data, Number($('yearSelect').value), Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
     report.fileCount = exports.length; showReport(report, false); goal('analysis_success');
+    if (hasTxt) goal('txt_analysis_success');
     document.dispatchEvent(new Event('support:prepare'));
     if (exports.length > 1) goal('merge_archives'); $('uploadModal').close();
   } catch (error) {
@@ -229,6 +240,7 @@ async function handleFiles(files) {
     showUploadError(reason, info, currentFile);
     goal('analysis_error', { reason, ...info });
     goal('analysis_error_' + reason);
+    if (hasTxt) goal('txt_analysis_error', { reason });
   } finally { state.busy = false; $('zipFileInput').disabled = false; $('zipFileInput').value = ''; }
 }
 function chartPercent(value, total) {
@@ -439,7 +451,7 @@ function renderFinalFeedback() {
   if (!feedback.rating) {
     panel.innerHTML = '<strong>Как тебе твои итоги?</strong><div class="feedback-options"><button data-rating="great">😍 Очень</button><button data-rating="ok">🙂 Нормально</button><button data-rating="poor">😐 Не особо</button></div>';
   } else if (feedback.rating === 'great') {
-    panel.innerHTML = '<strong>Рад, что тебе понравилось ❤️</strong><small>Поддержать автора через ЮMoney</small><div class="final-payment"></div>';
+    panel.innerHTML = '<div class="final-pitch"></div><div class="final-payment"></div><small>Разовый перевод через ЮMoney</small>';
     if (window.mountFinalSupport) {
       feedback.onFocus = window.mountFinalSupport(panel.querySelector('.final-payment'), feedback);
     } else panel.querySelector('.final-payment').innerHTML = coffeeLink('final');
