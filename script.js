@@ -29,7 +29,8 @@ function experimentGroup(name) {
   experimentGroups.set(name, group);
   return group;
 }
-const coffeeGroup = () => experimentGroup('coffee_v1');
+const holidaySupport = new Date() < new Date(2027, 0, 8);
+const coffeeGroup = () => holidaySupport ? 'new_year_2027' : experimentGroup('coffee_v1');
 let coffeeSeen = new Set();
 let coffeeAsked = false;
 const coffeeObserver = typeof IntersectionObserver === 'function' ? new IntersectionObserver(entries => {
@@ -62,9 +63,16 @@ document.addEventListener('click', event => {
   goal('coffee_' + link.dataset.coffee + '_click', { variant: coffeeGroup() });
 });
 function coffeeLink(place) {
-  return '<a class="coffee-link" data-open-support data-coffee="' + place + '" href="https://www.donationalerts.com/r/viktoor_ru" target="_blank" rel="noopener noreferrer">' + (coffeeGroup() === 'B' ? '❤️ Поддержать проект' : '☕ Угостить автора кофе') + ' через DonationAlerts ↗</a>';
+  const label = holidaySupport ? 'Поздравить автора 🎁'
+    : (coffeeGroup() === 'B' ? '❤️ Поддержать проект' : '☕ Угостить автора кофе') + ' через DonationAlerts ↗';
+  return '<a class="coffee-link" data-open-support data-coffee="' + place + '" href="https://www.donationalerts.com/r/viktoor_ru" target="_blank" rel="noopener noreferrer">' + label + '</a>';
+}
+function holidayPitch() {
+  return '<div class="final-pitch"><img src="/images/viktor.png" alt="" width="46" height="46">' +
+    '<div><strong>Привет, я Виктор 👋</strong><span>Я сделал эти итоги в свободное время. Если тебе понравилось, можешь поздравить меня с Новым годом небольшим донатом через DonationAlerts 🎄</span></div></div>';
 }
 function coffeeBlock(place) {
+  if (holidaySupport) return '<div class="coffee-box ym-hide-content" id="coffee-' + place + '">' + holidayPitch() + coffeeLink(place) + '</div>';
   const count = state.report.stats.watchHistory.slideInfo.realVideoCount;
   const title = count ? 'В твоей истории ' + count.toLocaleString('ru-RU') + ' ' +
     ({ one: 'просмотр', few: 'просмотра', many: 'просмотров' }[new Intl.PluralRules('ru').select(count)] || 'просмотров') + '!' : 'Как тебе итоги за ' + state.report.year + ' год?';
@@ -418,6 +426,10 @@ function renderFinalFeedback() {
   if (!feedback.seen) { feedback.seen = true; record('view'); }
   if (!feedback.rating) {
     panel.innerHTML = '<strong>Как тебе твои итоги?</strong><div class="feedback-options"><button data-rating="great">😍 Очень</button><button data-rating="ok">🙂 Нормально</button><button data-rating="poor">😐 Не особо</button></div>';
+  } else if (feedback.rating === 'great' && holidaySupport) {
+    panel.innerHTML = holidayPitch() + coffeeLink('final');
+    panel.querySelector('a').dataset.pitch = coffeeGroup();
+    observeCoffee();
   } else if (feedback.rating === 'great') {
     const copy = experimentGroup('da_pitch_v1') === 'A' ? 'author' : 'project';
     const pitch = copy === 'author'
