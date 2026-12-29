@@ -52,7 +52,8 @@ recap_final фиксирует достижение финала, включая
 
 Добавить JavaScript-цели:
 - open_support — клик по ссылке поддержки.
-- support_method — переход в ЮMoney, provider=yoomoney, action=open_provider. Обе цели фиксируют клик, а не оплату.
+- support_method — переход в DonationAlerts, provider=donationalerts, action=open_provider.
+- donationalerts_click — клик по ссылке DonationAlerts. Место клика передаётся в support_place. Оплату проверяйте в кабинете DonationAlerts.
 
 ## Переход в Instagram
 

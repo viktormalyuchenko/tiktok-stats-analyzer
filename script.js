@@ -48,7 +48,6 @@ function coffeeView(link) {
     ym(counter, 'params', { coffee_v1: coffeeGroup(), ['coffee_v1_' + place]: coffeeGroup() });
   }
   goal('coffee_' + place + '_view', { variant: coffeeGroup() });
-  if (link.dataset.fund) goal('fund_report_view', { fund_report_v1:link.dataset.fund });
 }
 function observeCoffee() {
   coffeeObserver?.disconnect();
@@ -63,37 +62,8 @@ document.addEventListener('click', event => {
   goal('coffee_' + link.dataset.coffee + '_click', { variant: coffeeGroup() });
 });
 function coffeeLink(place) {
-  return '<a class="coffee-link" data-open-support data-coffee="' + place + '" href="https://yoomoney.ru/fundraise/1MBTO4LR7BC.261223" target="_blank" rel="noopener noreferrer">' + (coffeeGroup() === 'B' ? '❤️ Поддержать проект' : '☕ Угостить автора кофе') + ' ↗</a>';
+  return '<a class="coffee-link" data-open-support data-coffee="' + place + '" href="https://www.donationalerts.com/r/viktoor_ru" target="_blank" rel="noopener noreferrer">' + (coffeeGroup() === 'B' ? '❤️ Поддержать проект' : '☕ Угостить автора кофе') + ' через DonationAlerts ↗</a>';
 }
-const reportFundBill = '1MBTO4LR7BC.261223';
-function mountReportFund() {
-  const link = document.querySelector('a[data-coffee="report"]');
-  if (!link || !reportFundBill) return;
-  const group = experimentGroup('fund_report_v1');
-  link.dataset.fund = group;
-  if (group === 'A') return;
-  const box = link.closest('.coffee-box');
-  box.classList.add('report-fund');
-  box.querySelector('strong').textContent = 'На развитие итогов TikTok';
-  box.querySelector('p').textContent = 'Я Виктор, автор проекта. Если тебе понравились итоги, можешь поддержать сервис разовым переводом через ЮMoney.';
-  const frame = document.createElement('iframe');
-  frame.title = 'Сбор на развитие проекта через ЮMoney';
-  frame.loading = 'lazy';
-  frame.dataset.coffee = 'report';
-  frame.dataset.fund = group;
-  frame.src = 'https://yoomoney.ru/quickpay/fundraise/widget?billNumber=' + encodeURIComponent(reportFundBill);
-  link.replaceWith(frame);
-}
-const fundFocus = new WeakSet();
-function checkFundFocus() {
-  const frame = document.activeElement;
-  if (!frame?.matches('iframe[data-fund]') || fundFocus.has(frame)) return;
-  fundFocus.add(frame);
-  coffeeView(frame);
-  goal('fund_report_interaction', { fund_report_v1:frame.dataset.fund });
-}
-window.addEventListener('blur', () => setTimeout(checkFundFocus, 0));
-document.addEventListener('focusin', checkFundFocus);
 function coffeeBlock(place) {
   const count = state.report.stats.watchHistory.slideInfo.realVideoCount;
   const title = count ? 'В твоей истории ' + count.toLocaleString('ru-RU') + ' ' +
@@ -233,7 +203,6 @@ async function handleFiles(files) {
     const report = merged.provider.analyze(merged.data, Number($('yearSelect').value), Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
     report.fileCount = exports.length; showReport(report, false); goal('analysis_success');
     if (hasTxt) goal('txt_analysis_success');
-    document.dispatchEvent(new Event('support:prepare'));
     if (exports.length > 1) goal('merge_archives'); $('uploadModal').close();
   } catch (error) {
     const reason = error?.zipReadFailed ? 'zip' : analysisErrorReason(error);
@@ -380,7 +349,6 @@ function showReport(report, demo) {
     catch { $('summaryStatus').textContent = 'Ссылка: https://tiktok.viktoor.ru/'; }
   };
   $('playReport').onclick = startStory; $('openExport').onclick = openExport;
-  if (!demo) mountReportFund();
   observeCoffee();
   $('saveSummary').onclick = async () => {
     const button = $('saveSummary'); button.disabled = true;
@@ -451,10 +419,13 @@ function renderFinalFeedback() {
   if (!feedback.rating) {
     panel.innerHTML = '<strong>Как тебе твои итоги?</strong><div class="feedback-options"><button data-rating="great">😍 Очень</button><button data-rating="ok">🙂 Нормально</button><button data-rating="poor">😐 Не особо</button></div>';
   } else if (feedback.rating === 'great') {
-    panel.innerHTML = '<div class="final-pitch"></div><div class="final-payment"></div><small>Разовый перевод через ЮMoney</small>';
-    if (window.mountFinalSupport) {
-      feedback.onFocus = window.mountFinalSupport(panel.querySelector('.final-payment'), feedback);
-    } else panel.querySelector('.final-payment').innerHTML = coffeeLink('final');
+    const copy = experimentGroup('da_pitch_v1') === 'A' ? 'author' : 'project';
+    const pitch = copy === 'author'
+      ? '<img src="/images/viktor.png" alt="" width="46" height="46"><div><strong>Привет, я Виктор 👋</strong><span>Я сделал эти итоги в свободное время. Рад, что тебе понравилось!</span></div>'
+      : '<b aria-hidden="true">♥</b><div><strong>Итоги TikTok и в 2027-м</strong><span>Помоги сохранить сервис бесплатным и добавить новые разделы.</span></div>';
+    panel.innerHTML = '<div class="final-pitch">' + pitch + '</div>' + coffeeLink('final');
+    panel.querySelector('a').dataset.pitch = copy;
+    observeCoffee();
   } else if (feedback.rating === 'poor' && !feedback.reason) {
     panel.innerHTML = '<strong>Что стоит улучшить?</strong><div class="feedback-options reasons">' +
       Object.entries(feedbackReasons).map(([key,label]) => '<button data-reason="' + key + '">' + label + '</button>').join('') + '</div>';
@@ -474,9 +445,7 @@ function renderFinalFeedback() {
     renderFinalFeedback();
   };
 }
-window.addEventListener('blur', () => setTimeout(() => {
-  if (document.activeElement?.matches('#finalFeedback iframe')) state.feedback?.onFocus?.();
-}, 0));
+
 function renderStory() {
   clearStoryTimer(); (state.entryAnimations || []).forEach((animation) => animation.cancel());
   state.elapsed = 0; state.tickStart = null; state.entryAnimations = []; state.counters = []; state.contentStartedAt = performance.now();
