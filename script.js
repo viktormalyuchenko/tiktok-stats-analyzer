@@ -17,20 +17,21 @@ function syncOverlays() {
 function goal(name, params = {}) { if (typeof ym === 'function') ym(99841001, 'reachGoal', name, { ui_version: '2026-v3', ...params }); }
 function reportGoal(name, params = {}) { goal(state.demo ? `demo_${name}` : name, params); }
 const experimentGroups = new Map();
-function experimentGroup(name) {
+function experimentGroup(name, shareA = 0.5) {
   if (experimentGroups.has(name)) return experimentGroups.get(name);
   const key = 'experiment:' + name;
   let group;
   try { group = localStorage.getItem(key); } catch {}
   if (group !== 'A' && group !== 'B') {
-    group = Math.random() < 0.5 ? 'A' : 'B';
+    group = Math.random() < shareA ? 'A' : 'B';
     try { localStorage.setItem(key, group); } catch {}
   }
   experimentGroups.set(name, group);
   return group;
 }
 const holidaySupport = new Date() < new Date(2027, 0, 8);
-const coffeeGroup = () => holidaySupport ? 'new_year_2027' : experimentGroup('coffee_v1');
+const extraSupport = () => state.supportArm === 'B';
+const coffeeGroup = () => holidaySupport ? 'new_year_2027_' + state.supportArm : experimentGroup('coffee_v1');
 let coffeeSeen = new Set();
 let coffeeAsked = false;
 const coffeeObserver = typeof IntersectionObserver === 'function' ? new IntersectionObserver(entries => {
@@ -315,6 +316,11 @@ function unlockSecrets() {
 function showReport(report, demo) {
   state.feedback = {};
   coffeeSeen.clear();
+  state.supportArm = !demo && holidaySupport ? experimentGroup('ny_support_v1', 0.3) : null;
+  if (state.supportArm) {
+    if (typeof ym === 'function') ym(99841001, 'params', { ny_support_v1: state.supportArm });
+    goal('ny_support_start', { ny_support_v1: state.supportArm });
+  }
   state.report = report; state.demo = demo; state.storyFinalReached = false; state.hideName = false; state.hiddenSearches = new Set();
   secretsObserver?.disconnect(); secretsViewSent = false;
   secretsStorageKey = secretKey(report, demo); secretsUnlocked = false; secretShareReport = null; secretActivityReport = null;
@@ -335,13 +341,14 @@ function showReport(report, demo) {
   const table = tableGroups.map((group, index) => `<tbody class="table-group" ${index ? 'data-extra hidden' : ''}><tr class="table-group-heading"><th colspan="2">${group.title}</th></tr>${group.rows.map(([key, value]) => { const hidden = ++visibleRow > 8; return `<tr ${hidden ? 'data-extra hidden' : ''}><th scope="row">${escapeHTML(key)}</th><td>${escapeHTML(value)}</td></tr>`; }).join('')}</tbody>`).join('');
   $('mainResults').innerHTML = `${demo ? '<section class="demo-convert"><div><p class="eyebrow">СЕЙЧАС ТЫ СМОТРИШЬ ПРИМЕР</p><h2>А что было в твоей ленте?</h2><p>Загрузи свой архив TikTok и получи личные итоги.</p></div><div class="demo-convert-actions"><button class="button primary" id="demoOwnReport">Создать мои итоги</button><button class="text-button" id="demoFileGuide">У меня пока нет файла</button></div></section>' : ''}<header class="results-header dashboard-header">${demo ? '<span class="result-demo">ДЕМО · ВЫМЫШЛЕННАЯ ИСТОРИЯ</span>' : ''}<p class="eyebrow">${year} · ${escapeHTML(report.platformName)}</p><h1>${escapeHTML(name)}, твои <em>итоги года.</em></h1><p>${w.realVideoCount ? `${escapeHTML(w.dateRange)} · история просмотров` : 'Итоги по доступным разделам файла'}${report.fileCount > 1 ? ` · объединено файлов: ${report.fileCount}` : ''}</p></header>
   <div class="dashboard-layout"><div class="dashboard-primary"><section class="story-launch"><div><span class="eyebrow">ТВОЙ ГОД ЗАСЛУЖИВАЕТ ИСТОРИИ</span><h2>Все твои «ещё одно».<br>В ${state.slides.length} слайдах.</h2><p>Рекорды, привычки и немного дружеского подкола. Включай — это про тебя.</p></div><button class="button primary" id="playReport"><span class="play-disc">▶</span><span>${demo ? 'Посмотреть сторис-пример' : 'Смотреть мои итоги'}<small>${state.slides.length} слайдов · около двух минут</small></span><b>↗</b></button><p class="launch-hint">Тап — следующий слайд · удержание или пробел — пауза</p></section>
+  ${extraSupport() ? coffeeBlock('report') : ''}
   <section id="secretAchievements" class="secret-achievements" aria-labelledby="secretsTitle"></section>
   ${reportCharts(report)}
   <section class="numbers-panel"><div class="section-topline"><h2>Вся твоя статистика</h2><span>${rowCount} показателей</span></div><table class="result-table" id="reportNumbers">${table}</table><button class="numbers-expand" id="toggleNumbers" aria-expanded="false">Показать все показатели (${rowCount}) ↓</button></section>
   </div>
   <aside class="dashboard-summary"><p class="eyebrow">ТВОЙ ГОД НА ОДНОЙ КАРТОЧКЕ</p><div class="summary-preview">${ReportView.card(state.slides.at(-1))}</div><button class="button dark summary-share" id="shareSummary">↗ Поделиться моими итогами</button><div class="summary-tools"><button class="button light" id="saveSummary">↓ Сохранить картинку</button><button class="button light" id="summaryCopyLink">Ссылка на сервис</button></div><p id="summaryStatus" role="status"></p><button class="text-button" id="openExport">Выбрать слайды для карусели →</button></aside></div>
   <a class="instagram-promo" href="https://inst.viktoor.ru/?utm_source=tiktok&amp;utm_medium=cross_promo&amp;utm_campaign=wrapped_2026" data-instagram-promo="report"><p class="eyebrow">А ЧТО БЫЛО В INSTAGRAM?</p><h3>Смотри, это мы.<br>Твой год в Reels.</h3><p>Лайки, сохранения и друзья, с которыми у вас общая лента мемов.</p><span>Получить мои итоги Instagram</span></a>
-  <details class="method"><summary>Как считаются итоги?</summary><p>TikTok передаёт ограниченную историю просмотров. Пропущенные дни оцениваются по средней активности отдельно для каждого дня недели. Для текущего года — до последней даты истории, без будущих дней. Для оценки нужно не менее четырёх недель и 100 просмотров. При объединении архивов одинаковые события удаляются.</p><p>Время в ленте рассчитывается из среднего просмотра в 15 секунд. Заходы разделяются паузами более 30 минут; рекордный заход — интервал между первым и последним просмотром. Лайки на просмотр и рекорды считаются по доступной истории. Ночью считаем период с 00:00 до 05:00 в твоём часовом поясе.</p><p>Лайки, комментарии, поиски, сохранения, эфиры и сообщения фильтруются по выбранному году. Если в архиве есть переписки, собеседник определяется по числу сообщений — тексты переписок не показываются. Твой стиль — развлекательное описание привычек.</p></details><div class="result-ad" id="resultAd"></div>${demo ? '' : coffeeBlock('report')}<div class="return-home"><button class="text-button" id="uploadMore">${demo ? 'Создать мои итоги' : 'Загрузить другие файлы'}</button><button class="text-button" id="backHome">← На главную</button></div>`;
+  <details class="method"><summary>Как считаются итоги?</summary><p>TikTok передаёт ограниченную историю просмотров. Пропущенные дни оцениваются по средней активности отдельно для каждого дня недели. Для текущего года — до последней даты истории, без будущих дней. Для оценки нужно не менее четырёх недель и 100 просмотров. При объединении архивов одинаковые события удаляются.</p><p>Время в ленте рассчитывается из среднего просмотра в 15 секунд. Заходы разделяются паузами более 30 минут; рекордный заход — интервал между первым и последним просмотром. Лайки на просмотр и рекорды считаются по доступной истории. Ночью считаем период с 00:00 до 05:00 в твоём часовом поясе.</p><p>Лайки, комментарии, поиски, сохранения, эфиры и сообщения фильтруются по выбранному году. Если в архиве есть переписки, собеседник определяется по числу сообщений — тексты переписок не показываются. Твой стиль — развлекательное описание привычек.</p></details><div class="result-ad" id="resultAd"></div>${demo || extraSupport() ? '' : coffeeBlock('report')}<div class="return-home"><button class="text-button" id="uploadMore">${demo ? 'Создать мои итоги' : 'Загрузить другие файлы'}</button><button class="text-button" id="backHome">← На главную</button></div>`;
   mountCinemaExperiment($('mainResults').querySelector('.numbers-panel'), w.totalWatchTimeHours, demo);
   renderSecrets();
   initReportCharts();
@@ -374,7 +381,7 @@ function showReport(report, demo) {
 }
 function clearStoryTimer() { cancelAnimationFrame(state.timer); state.timer = null; }
 function startStory() {
-  refreshSlides(); state.storyFinalReached = false; state.index = 0; state.paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  refreshSlides(); state.greetingShown = false; state.storyFinalReached = false; state.index = 0; state.paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!$('storyDialog').open) { state.focusBeforeStory = document.activeElement; $('storyDialog').showModal(); } renderStory(); goal(state.demo ? 'demo_play' : 'play_recap');
 }
 function updatePauseControl() {
@@ -426,6 +433,8 @@ function renderFinalFeedback() {
   if (!feedback.seen) { feedback.seen = true; record('view'); }
   if (!feedback.rating) {
     panel.innerHTML = '<strong>Как тебе твои итоги?</strong><div class="feedback-options"><button data-rating="great">😍 Очень</button><button data-rating="ok">🙂 Нормально</button><button data-rating="poor">😐 Не особо</button></div>';
+  } else if (feedback.rating === 'great' && extraSupport()) {
+    panel.innerHTML = '<strong>Спасибо! Рад, что тебе понравилось ❤️</strong>';
   } else if (feedback.rating === 'great' && holidaySupport) {
     panel.innerHTML = holidayPitch() + coffeeLink('final');
     panel.querySelector('a').dataset.pitch = coffeeGroup();
@@ -458,10 +467,41 @@ function renderFinalFeedback() {
   };
 }
 
+// Keep the greeting outside the user's slides, including exports and share previews.
+function showGreeting() {
+  state.greetingShown = true;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'ny-greeting';
+  dialog.setAttribute('aria-labelledby', 'ny-title');
+  dialog.innerHTML = '<div><img src="/images/viktor.png" width="88" height="88" alt="">' +
+    '<p class="eyebrow">ПРИВЕТ, Я ВИКТОР 👋</p><h2 id="ny-title">С Новым годом!</h2>' +
+    '<p>Я сделал этот сайт в свободное время, чтобы каждый мог бесплатно посмотреть свои итоги.</p>' +
+    '<p>Если я поднял тебе настроение, можешь поздравить меня небольшим донатом через DonationAlerts 🎄</p>' +
+    coffeeLink('greeting') + '<button type="button" autofocus>К моим итогам →</button></div>';
+  document.body.append(dialog);
+  const next = () => dialog.close();
+  dialog.querySelector('button').onclick = next;
+  dialog.onkeydown = event => {
+    if (event.key === 'ArrowRight') next();
+    if (event.key === 'ArrowLeft') dialog.close('back');
+  };
+  const timer = state.paused ? null : setTimeout(next, 9000);
+  dialog.onclose = () => {
+    clearTimeout(timer);
+    dialog.remove();
+    if (!$('storyDialog').open) return;
+    if (dialog.returnValue === 'back') state.index = Math.max(0, state.index - 1);
+    renderStory();
+  };
+  dialog.showModal();
+  observeCoffee();
+}
 function renderStory() {
   clearStoryTimer(); (state.entryAnimations || []).forEach((animation) => animation.cancel());
   state.elapsed = 0; state.tickStart = null; state.entryAnimations = []; state.counters = []; state.contentStartedAt = performance.now();
-  const slide = state.slides[state.index]; $('storyStage').innerHTML = ReportView.card(slide);
+  const slide = state.slides[state.index];
+  if (slide.kind === 'summary' && extraSupport() && !state.greetingShown) return showGreeting();
+  $('storyStage').innerHTML = ReportView.card(slide);
   state.duration = slide.list || slide.bars || slide.traits || slide.kind === 'summary' ? 11000 : 8500;
   $('storyProgress').innerHTML = state.slides.map((item, index) => `<button aria-label="Слайд ${index + 1}: ${escapeHTML(item.title)}" ${index === state.index ? 'aria-current="step"' : ''} class="${index < state.index ? 'done' : ''}" data-index="${index}"><i></i></button>`).join('');
   $('storyCounter').textContent = `${state.index + 1} / ${state.slides.length}`;
@@ -719,7 +759,7 @@ document.addEventListener('DOMContentLoaded', () => {
   ['prevStory', 'nextStory'].forEach((id) => { $(id).onpointerdown = $('storyStage').onpointerdown; });
   function pauseOnFocusLoss() {
     clearTimeout(holdTimer); gesture = null;
-    if ($('storyDialog').open) setStoryPaused(true);
+    if ($('storyDialog').open && !document.querySelector('.ny-greeting[open]')) setStoryPaused(true);
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) pauseOnFocusLoss(); });
   window.addEventListener('blur', pauseOnFocusLoss);
