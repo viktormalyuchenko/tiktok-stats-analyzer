@@ -123,3 +123,7 @@ request_tiktok_data — переход на веб-страницу запрос
 - coffee_greeting_click — переход со слайда в DonationAlerts.
 
 Сравнивать долю посетителей с donationalerts_click среди участников каждой группы и долю дошедших до recap_final. Клики не подтверждают оплату.
+
+## История подписок YouTube
+
+- open_youtube_history — клик по ссылке на yt.viktoor.ru в отчёте.

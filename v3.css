@@ -91,6 +91,9 @@ html.overlay-open,body.overlay-open{height:100dvh;overflow:hidden!important;over
 .feedback-options.reasons button{padding:7px 0}
 .feedback-options button:is(:hover,:focus-visible){outline:2px solid #19191b}
 
+.youtube-history{margin:20px 0;text-align:center;line-height:1.5}
+.youtube-history a{color:inherit;text-underline-offset:3px}
+.youtube-history strong{white-space:nowrap}
 dialog.ny-greeting{margin:0;padding:0;border:0;border-radius:0;width:100vw;max-width:none;height:100dvh;max-height:none;background:#201932;color:white;overflow:auto}
 .ny-greeting[open]{display:grid;place-items:center;background:radial-gradient(ellipse at 15% 0%,#603aa3,transparent 60%),#201932}
 .ny-greeting>div{text-align:center;width:min(90vw,390px);padding:24px 0}

@@ -348,6 +348,7 @@ function showReport(report, demo) {
   </div>
   <aside class="dashboard-summary"><p class="eyebrow">ТВОЙ ГОД НА ОДНОЙ КАРТОЧКЕ</p><div class="summary-preview">${ReportView.card(state.slides.at(-1))}</div><button class="button dark summary-share" id="shareSummary">↗ Поделиться моими итогами</button><div class="summary-tools"><button class="button light" id="saveSummary">↓ Сохранить картинку</button><button class="button light" id="summaryCopyLink">Ссылка на сервис</button></div><p id="summaryStatus" role="status"></p><button class="text-button" id="openExport">Выбрать слайды для карусели →</button></aside></div>
   <a class="instagram-promo" href="https://inst.viktoor.ru/?utm_source=tiktok&amp;utm_medium=cross_promo&amp;utm_campaign=wrapped_2026" data-instagram-promo="report"><p class="eyebrow">А ЧТО БЫЛО В INSTAGRAM?</p><h3>Смотри, это мы.<br>Твой год в Reels.</h3><p>Лайки, сохранения и друзья, с которыми у вас общая лента мемов.</p><span>Получить мои итоги Instagram</span></a>
+  <p class="youtube-history"><a href="https://yt.viktoor.ru/?utm_source=tiktok&amp;utm_medium=cross_promo&amp;utm_campaign=wrapped_2026" target="_blank" rel="noopener noreferrer" data-youtube-history>Когда ты подписался на любимые каналы YouTube? <strong>Узнать даты ↗</strong></a></p>
   <details class="method"><summary>Как считаются итоги?</summary><p>TikTok передаёт ограниченную историю просмотров. Пропущенные дни оцениваются по средней активности отдельно для каждого дня недели. Для текущего года — до последней даты истории, без будущих дней. Для оценки нужно не менее четырёх недель и 100 просмотров. При объединении архивов одинаковые события удаляются.</p><p>Время в ленте рассчитывается из среднего просмотра в 15 секунд. Заходы разделяются паузами более 30 минут; рекордный заход — интервал между первым и последним просмотром. Лайки на просмотр и рекорды считаются по доступной истории. Ночью считаем период с 00:00 до 05:00 в твоём часовом поясе.</p><p>Лайки, комментарии, поиски, сохранения, эфиры и сообщения фильтруются по выбранному году. Если в архиве есть переписки, собеседник определяется по числу сообщений — тексты переписок не показываются. Твой стиль — развлекательное описание привычек.</p></details><div class="result-ad" id="resultAd"></div>${demo || extraSupport() ? '' : coffeeBlock('report')}<div class="return-home"><button class="text-button" id="uploadMore">${demo ? 'Создать мои итоги' : 'Загрузить другие файлы'}</button><button class="text-button" id="backHome">← На главную</button></div>`;
   mountCinemaExperiment($('mainResults').querySelector('.numbers-panel'), w.totalWatchTimeHours, demo);
   renderSecrets();
@@ -674,6 +675,9 @@ function demoReport() {
   const merged = DataProviders.merge([data]); showReport(merged.provider.analyze(merged.data, year, Intl.DateTimeFormat().resolvedOptions().timeZone), true); goal('view_demo');
 }
 document.addEventListener('DOMContentLoaded', () => {
+  document.addEventListener('click', event => {
+    if (event.target.closest('[data-youtube-history]')) goal('open_youtube_history', { source: 'report' });
+  });
   document.addEventListener('click', (event) => { const link = event.target.closest('[data-instagram-promo]'); if (link) goal('open_instagram', { source: link.dataset.instagramPromo }); });
   document.addEventListener('pointerdown', (event) => {
     document.querySelectorAll('.activity-chart').forEach((chart) => { if (!chart.querySelector('svg').contains(event.target)) chart.dispatchEvent(new Event('chart-reset')); });
