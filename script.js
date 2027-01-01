@@ -648,8 +648,15 @@ async function downloadSelected() {
     $('slideChoices').inert = false; $('searchChoices').inert = false; updateSelectionLabel();
   }
 }
+function defaultRecapYear(now) {
+  // January is still the recap season for the year that just ended.
+  return now.getFullYear() - (now.getMonth() === 0 ? 1 : 0);
+}
 function demoReport() {
-  const year = new Date().getFullYear(); const end = new Date(); end.setHours(12, 0, 0, 0);
+  const now = new Date();
+  const year = defaultRecapYear(now);
+  const end = year === now.getFullYear() ? now : new Date(year, 11, 31);
+  end.setHours(12, 0, 0, 0);
   const start = Math.max(Date.UTC(year, 0, 1, 0), +end - 150 * 86400000);
   const stamp = (time) => new Date(time).toISOString().slice(0, 19).replace('T', ' ');
   const videos = [], likes = [], searches = [], comments = [], shares = [];
@@ -720,7 +727,12 @@ document.addEventListener('DOMContentLoaded', () => {
     try { await navigator.clipboard.writeText('https://tiktok.viktoor.ru/'); $('shareStatus').textContent = 'Ссылка на сервис скопирована. Личные данные в неё не входят.'; reportGoal('copy_service_link'); markSecretShareActivity('copy_link'); }
     catch { $('shareStatus').textContent = 'Ссылка на сервис: https://tiktok.viktoor.ru/'; }
   };
-  const currentYear = new Date().getFullYear(); for (let year = currentYear; year >= 2018; year--) $('yearSelect').add(new Option(year === currentYear ? `${year} · текущий` : year, year));
+  const today = new Date();
+  const currentYear = today.getFullYear();
+  const recapYear = defaultRecapYear(today);
+  for (let year = currentYear; year >= 2018; year--) {
+    $('yearSelect').add(new Option(year === currentYear ? `${year} · текущий` : year, year, year === recapYear, year === recapYear));
+  }
   ['startButton', 'haveFileButton', 'guideUploadButton'].forEach((id) => $(id).onclick = () => showUpload(id));
   document.querySelectorAll('a[href="https://www.tiktok.com/setting/download-your-data"]').forEach((link) => link.addEventListener('click', () => goal('request_tiktok_data')));
   $('previewDemoButton').onclick = demoReport;
